@@ -14,7 +14,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Names of the Home Assistant events the display sends. */
@@ -40,7 +39,8 @@ object DisplayEvents {
  * Thread-safe: actions may come from the network, intents from the UI. Events are emitted after the state was
  * published, outside the internal lock.
  *
- * @param scope runs the timers (thermostat debounce, the 250 ms lock tick, overlay expiry); cancel it to stop them
+ * @param scope runs the timers (thermostat debounce, the lock deadline, overlay expiry); cancel it to stop them.
+ *   Nothing runs in it while nothing is pending: no polling.
  * @param log warnings the firmware writes to its log (a refused tile_set)
  */
 class DisplayCore(
@@ -88,14 +88,9 @@ class DisplayCore(
     /** Every action the device offers, with the names, argument names, types and order of the firmware. */
     val actions: List<ActionSpec> = buildActions()
 
-    init {
-        scope.launch {
-            while (currentCoroutineContext().isActive) {
-                delay(TICK_MS)
-                tick()
-            }
-        }
-    }
+    /** The coroutine that waits for [tickAtMs], the next lock deadline; null = none planned (nothing to wait for). */
+    private var tickJob: Job? = null
+    private var tickAtMs: Long? = null
 
     // ---- UI intents ------------------------------------------------------------------------------------------
 
@@ -187,10 +182,31 @@ class DisplayCore(
 
     // ---- timers ----------------------------------------------------------------------------------------------
 
-    /** The 250 ms tick of the firmware's display interval: end of the PIN wait, relock (modes 0 and 1). */
-    internal fun tick() = update {
-        val now = clock.nowMs()
-        screenLock.tick(now, now - lastTouchMs, false)
+    /**
+     * The lock part of the firmware's 250 ms display interval (end of the PIN wait, relock in modes 0 and 1). The
+     * firmware polls; here one coroutine waits for the next deadline ([ScreenLock.nextDeadline]), so an idle display
+     * wakes nothing: no lock, a locked screen or mode 2 plan no tick at all. Called under the lock after every change
+     * (a touch moves the deadline of mode 0/1); keeps the planned coroutine when the deadline stays the same.
+     */
+    private fun planTick() {
+        val due = screenLock.nextDeadline(lastTouchMs)
+        if (due == tickAtMs && (due == null || tickJob?.isActive == true)) return
+        tickJob?.cancel()
+        tickAtMs = due
+        tickJob = if (due == null) null else scope.launch {
+            // at least 1 ms: always suspends, so the body never runs inside the update that planned it (an
+            // immediate dispatcher would otherwise run it right here)
+            delay((due - clock.nowMs()).coerceAtLeast(1))
+            val self = currentCoroutineContext()[Job]
+            update {
+                // a newer plan replaced this one while it woke up
+                if (tickJob !== self) return@update
+                tickJob = null
+                tickAtMs = null
+                val now = clock.nowMs()
+                screenLock.tick(now, now - lastTouchMs, false)
+            }
+        }
     }
 
     // ---- actions ---------------------------------------------------------------------------------------------
@@ -380,6 +396,7 @@ class DisplayCore(
             _lock.value = screenLock.state()
             _overlay.value = overlays.lastOrNull()
             _pageTitles.value = titles.toMap()
+            planTick()
             events = ArrayList(queued)
             queued.clear()
         }
@@ -390,7 +407,10 @@ class DisplayCore(
     companion object {
         /** The setpoint goes this long after the last press of − / + (SETPOINT_DELAY_MS of tiles.cpp). */
         const val SETPOINT_DELAY_MS = 1000L
-        /** The display interval of the firmware that drives the lock. */
+        /**
+         * The display interval of the firmware that drives the lock. Not polled here (see [planTick]); the lock
+         * reacts at its deadline, at most this much earlier than the firmware would.
+         */
         const val TICK_MS = 250L
         /** An overlay with a time stays this much longer when the adapter does not hide it (web app). */
         const val OVERLAY_GRACE_MS = 2000L

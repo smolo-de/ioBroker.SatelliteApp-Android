@@ -51,17 +51,21 @@ Home Assistant (Apache-2.0). Die ganze Sprachtechnik stammt aus Ava; was der For
 
 ## Installieren
 
-Bisher gibt es nur Debug-Builds (siehe [docs/BUILD.md](docs/BUILD.md)). Installiere die APK
-`ioBrokerSatellite-<version>-debug.apk` auf eine dieser Arten:
+Lade `ioBrokerSatellite-<version>.apk` von der
+[Releases-Seite](https://github.com/smolo-de/ioBroker.SatelliteApp-Android/releases) herunter. Das ist der
+Release-Build, signiert mit dem Release-Schlüssel des Projekts. Installiere ihn auf eine dieser Arten:
 
-- Auf das Gerät kopieren und mit einem Dateimanager öffnen. Android fragt einmal, ob diese App „unbekannte Apps
-  installieren“ darf.
-- Von einem Rechner mit USB-Debugging: `adb install -r ioBrokerSatellite-0.1.0-debug.apk`.
-- Vom Build-Rechner: `python tools/serve-apk.py` starten, die angezeigte Adresse (`http://<rechner>:8765/`) im
-  Browser des Geräts öffnen, auf „APK herunterladen“ tippen und die Datei öffnen.
+- Mit dem Browser des Geräts herunterladen und öffnen (oder auf das Gerät kopieren und mit einem Dateimanager
+  öffnen). Android fragt einmal, ob diese App „unbekannte Apps installieren“ darf.
+- Von einem Rechner mit USB-Debugging: `adb install -r ioBrokerSatellite-<version>.apk`.
+- Eine selbst gebaute APK (siehe [docs/BUILD.md](docs/BUILD.md)): auf dem Build-Rechner `python tools/serve-apk.py`
+  starten, die angezeigte Adresse (`http://<rechner>:8765/`) im Browser des Geräts öffnen, auf „APK herunterladen“
+  tippen und die Datei öffnen.
 
-Eine APK, die auf einem anderen Rechner gebaut wurde, hat eine andere Signatur und kann eine installierte nicht
-aktualisieren: dann die App erst deinstallieren (dabei gehen Einstellungen und Verlauf verloren).
+Android aktualisiert eine installierte App nur mit einer APK derselben Signatur. Eine veröffentlichte APK und eine
+selbst gebaute Debug-APK (signiert mit dem Debug-Schlüssel des Rechners, der sie gebaut hat) haben verschiedene
+Signaturen, ebenso Debug-APKs von zwei Rechnern: zum Wechseln die App erst deinstallieren (dabei gehen Einstellungen
+und Verlauf verloren).
 
 ## App einrichten
 
@@ -197,6 +201,32 @@ ioBroker.assistant zeigt diese Steuerelemente des Geräts unter `assistant.0.sat
 5. In den Android-Einstellungen die App von der Akku-Optimierung ausnehmen (der Ort ist je nach Hersteller
    verschieden, meist Apps → ioBroker Satellite → Akku → Nicht eingeschränkt).
 
+## Energie sparen
+
+Der Satellit hört den ganzen Tag zu: Mikrofon, Erkennung des Aktivierungsworts und WLAN laufen, solange er läuft, auch
+bei ausgeschaltetem Bildschirm. Ein Wandtablet gehört ans Ladegerät; ein Handy im Akkubetrieb ist viel schneller leer
+als sonst. Was du tun kannst:
+
+- **Die veröffentlichte APK verwenden** (oder einen eigenen Release-Build, siehe [docs/BUILD.md](docs/BUILD.md))
+  statt eines Debug-Builds: sie läuft spürbar schneller und protokolliert weniger.
+- **Nachtmodus mit Nachthelligkeit 0 %:** solange nichts passiert, ist der Bildschirm schwarz und nichts darauf wird
+  aktualisiert; eine Berührung, der Assistent oder ein klingelnder Timer macht ihn für 10 s hell. Auf einem
+  OLED-Bildschirm kostet Schwarz fast nichts; ein LCD lässt seine Hintergrundbeleuchtung auf der niedrigsten Stufe an,
+  solange der Bildschirm an ist.
+- **Bildschirm anlassen:** auf einem Handy „Beim Laden“ (Standard) oder „Nie“. Mit „Nie“ schaltet Android den
+  Bildschirm nach seiner üblichen Zeit aus; der Satellit hört weiter zu. Solange der Bildschirm aus ist oder eine andere
+  App vorne ist, arbeitet der Satellitenbildschirm gar nicht.
+- **Helligkeit:** volle Helligkeit nur, wo sie nötig ist; ioBroker kann sie zu bestimmten Zeiten senken
+  (`display_brightness`).
+- **Ein Aktivierungswort statt zwei:** jedes aktive Aktivierungswort lässt sein eigenes Erkennungsmodell über den
+  Mikrofonton laufen.
+- **Mikrofon aus, wenn es nicht gebraucht wird:** solange `microphone_mute` an ist (oder ioBroker.assistant nicht
+  verbunden ist), nimmt die App gar nicht auf. Aktivierungswort, Sprechtaste und Sprache tun dann nichts; die Kacheln
+  funktionieren weiter.
+- **Akku-Optimierung:** die App muss davon ausgenommen sein, sonst beendet Android den Satelliten nach einer Weile.
+  Der Preis: Android kann das Gerät nicht schlafen legen, solange der Satellit läuft (er hält Prozessor und WLAN wach,
+  damit die Adapter ihn erreichen). Halte den Satelliten an (**Stopp** im Startbildschirm), wenn du ihn nicht brauchst.
+
 ## Fehlersuche
 
 | Problem | Was tun |
@@ -207,7 +237,7 @@ ioBroker.assistant zeigt diese Steuerelemente des Geräts unter `assistant.0.sat
 | Ein Adapter verbindet sich nicht. | IP-Adresse auf der Systemseite prüfen. Die Adresse darf sich nicht ändern: DHCP-Reservierung einrichten. Gerät und ioBroker müssen im selben Netz sein. Im Adapter weder Schlüssel noch Passwort eintragen. |
 | Der Satellit hört nach einiger Zeit auf. | Die Akku-Optimierung von Android beendet den Dienst: App davon ausnehmen. |
 | Die App öffnet sich nach einem Neustart des Geräts nicht. | „Mit dem Gerät starten“ braucht die Berechtigung „Über anderen Apps einblenden“ oder die App als Startbildschirm; sonst auf die Benachrichtigung tippen. |
-| Eine neuere APK lässt sich nicht installieren. | Sie wurde auf einem anderen Rechner gebaut (andere Signatur): App zuerst deinstallieren. |
+| Eine neuere APK lässt sich nicht installieren. | Sie hat eine andere Signatur (veröffentlichte APK über einer selbst gebauten Debug-APK oder umgekehrt, oder auf einem anderen Rechner gebaut): App zuerst deinstallieren. |
 | Ein heruntergeladenes Aktivierungswort erscheint nicht. | Das Gerät muss den Medien-Server von ioBroker.assistant erreichen. Schlägt Download oder Modell fehl, behält die App die bisherige Auswahl. |
 
 ## Bekannte Grenzen
@@ -224,7 +254,6 @@ ioBroker.assistant zeigt diese Steuerelemente des Geräts unter `assistant.0.sat
 - Der Knotenname verliert Buchstaben außerhalb von ASCII: aus „Küche Tablet“ wird `k-che-tablet-xxxxxx`. Der
   Anzeigename behält sie.
 - Das Verhalten mit Home Assistant nach den Änderungen des Forks ist ungetestet.
-- Keine Release-Signatur: es gibt nur Debug-Builds.
 
 ## Sicherheit
 

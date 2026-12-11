@@ -25,9 +25,12 @@ data class Event(val name: String, val data: Map<String, String>)
 class Harness(val test: TestScope, val store: MemoryStore = MemoryStore()) {
     val events = mutableListOf<Event>()
     val logs = mutableListOf<String>()
+
+    /** How often the core read the clock: it reads it whenever it does anything, so idle = no reads. */
+    var clockReads = 0
     val core = DisplayCore(
         { name, data -> events += Event(name, data) },
-        Clock { test.testScheduler.currentTime },
+        Clock { clockReads++; test.testScheduler.currentTime },
         store,
         test.backgroundScope,
     ) { logs += it }

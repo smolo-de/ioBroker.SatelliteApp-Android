@@ -153,7 +153,9 @@ class GainVoiceInput(
     override fun start(): Flow<AudioResult> = channelFlow {
         val gain = launch { gainDb.collect { factor = gainFactor(it) } }
         inner.start().collect { result ->
-            send(if (result is AudioResult.Audio) AudioResult.Audio(applyGain(result.audio, factor)) else result)
+            val f = factor
+            // WP6: at 0 dB the chunk goes through as it is (no new result object per chunk)
+            send(if (result is AudioResult.Audio && f != 1f) AudioResult.Audio(applyGain(result.audio, f)) else result)
         }
         gain.cancel()
     }

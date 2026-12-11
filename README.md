@@ -45,17 +45,20 @@ It is a fork of [Ava](https://github.com/brownard/Ava) by brownard, an ESPHome v
 
 ## Install
 
-Only debug builds exist so far (see [docs/BUILD.md](docs/BUILD.md)). Install the APK
-`ioBrokerSatellite-<version>-debug.apk` in one of these ways:
+Download `ioBrokerSatellite-<version>.apk` from the
+[Releases page](https://github.com/smolo-de/ioBroker.SatelliteApp-Android/releases). It is the release build, signed
+with the project's release key. Install it in one of these ways:
 
-- Copy it to the device and open it with a file manager. Android asks once to allow "install unknown apps" for that
-  app.
-- From a computer with USB debugging: `adb install -r ioBrokerSatellite-0.1.0-debug.apk`.
-- From the build computer: run `python tools/serve-apk.py` and open the address it prints
-  (`http://<computer>:8765/`) in the browser of the device; tap "APK herunterladen" and open the file.
+- Download it with the browser of the device and open it (or copy it to the device and open it with a file manager).
+  Android asks once to allow "install unknown apps" for that app.
+- From a computer with USB debugging: `adb install -r ioBrokerSatellite-<version>.apk`.
+- An APK you built yourself (see [docs/BUILD.md](docs/BUILD.md)): run `python tools/serve-apk.py` on the build
+  computer and open the address it prints (`http://<computer>:8765/`) in the browser of the device; tap
+  "APK herunterladen" and open the file.
 
-An APK built on another computer is signed with another key. It cannot update an installed one: uninstall the app
-first (this deletes its settings and history).
+Android updates an installed app only with an APK of the same signature. A released APK and a self-built debug APK
+(signed with the debug key of the computer that built it) have different signatures, and so do debug APKs from two
+computers: to switch between them, uninstall the app first (this deletes its settings and history).
 
 ## Set up the app
 
@@ -187,6 +190,28 @@ ioBroker.assistant shows these controls of the device under `assistant.0.satelli
 5. In the Android settings, exclude the app from battery optimisation (the place differs between manufacturers,
    usually Apps → ioBroker Satellite → Battery → Unrestricted).
 
+## Saving energy
+
+The satellite listens all day: the microphone, the wake word detection and Wi-Fi keep running while it runs, also
+with the screen off. A wall tablet belongs on the charger; a phone on battery runs down much faster than usual. What
+you can do:
+
+- **Use the released APK** (or a release build of your own, see [docs/BUILD.md](docs/BUILD.md)) instead of a debug
+  build: it runs noticeably faster and logs less.
+- **Night mode with night brightness 0 %:** while nothing happens the screen is black and nothing on it is updated;
+  a touch, the assistant or a ringing timer lights it for 10 s. On an OLED screen black costs next to nothing; an LCD
+  keeps its backlight on at the lowest level as long as the screen is on.
+- **Keep screen on:** on a phone "While charging" (the default) or "Never". With "Never" Android switches the screen
+  off after its usual timeout; the satellite keeps listening. While the screen is off or another app is in front,
+  the satellite screen does no work at all.
+- **Brightness:** full brightness only where it is needed; ioBroker can lower it at times (`display_brightness`).
+- **One wake word instead of two:** every active wake word runs its own detection model on the microphone audio.
+- **Microphone off when it is not needed:** while `microphone_mute` is on (or ioBroker.assistant is not connected) the
+  app does not record at all. Wake word, talk button and voice do nothing then; tiles keep working.
+- **Battery optimisation:** the app must be excluded from it, otherwise Android stops the satellite after a while.
+  The price is that Android cannot put the device to sleep while the satellite runs (it keeps the processor and Wi-Fi
+  awake so the adapters can reach it). Stop the satellite (**Stop** on the start screen) when you do not need it.
+
 ## Troubleshooting
 
 | Problem | What to do |
@@ -197,7 +222,7 @@ ioBroker.assistant shows these controls of the device under `assistant.0.satelli
 | An adapter cannot connect. | Check the IP address on the System page. The address must not change: set a DHCP reservation. The device and ioBroker must be in the same network. Do not use encryption key or password in the adapter. |
 | The satellite stops after a while. | Android battery optimisation stops the service: exclude the app from it. |
 | The app does not open after a reboot. | "Start with the device" needs the permission "Display over other apps" or the app as home screen; otherwise tap the notification. |
-| A newer APK does not install. | It was built on another computer (other signing key): uninstall the app first. |
+| A newer APK does not install. | It has another signature (a released APK over a self-built debug APK or the other way round, or built on another computer): uninstall the app first. |
 | A downloaded wake word does not appear. | The device must reach the media server of ioBroker.assistant. If the download or the model fails, the app keeps the previous selection. |
 
 ## Known limits
@@ -213,7 +238,6 @@ ioBroker.assistant shows these controls of the device under `assistant.0.satelli
 - Ava's Tasker integration was removed: its library is GPL-3.0, this app is Apache-2.0.
 - The node name drops non-ASCII letters: "Küche Tablet" becomes `k-che-tablet-xxxxxx`. The friendly name keeps them.
 - Behaviour with Home Assistant after the fork's changes is untested.
-- No release signing: only debug builds.
 
 ## Security
 

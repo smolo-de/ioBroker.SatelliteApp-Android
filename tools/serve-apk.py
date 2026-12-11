@@ -45,7 +45,8 @@ PAGE = """<!DOCTYPE html>
 
 
 def newest_apk():
-    files = [f for pattern in APK_GLOBS for f in glob.glob(pattern)]
+    # An unsigned release APK cannot be installed: never offer it.
+    files = [f for pattern in APK_GLOBS for f in glob.glob(pattern) if not f.endswith("-unsigned.apk")]
     return max(files, key=os.path.getmtime) if files else None
 
 

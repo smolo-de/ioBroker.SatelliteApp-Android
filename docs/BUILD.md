@@ -62,24 +62,34 @@ of the app. Android installs an update only if its `versionCode` is not lower th
 
 ## Signing
 
-Only debug builds exist. A debug APK is signed with the debug key of the machine that built it
-(`~/.android/debug.keystore`, created by the Android tools). Consequences:
-
-- An APK built on another machine cannot update an installed one. Android refuses the update; uninstall the app
-  first (this deletes its settings and history).
-- Keep building on the same machine (or copy its debug keystore) if testers should be able to update in place.
-
-A release build (`./gradlew :app:assembleRelease`) is **not** signed by the build files: the `release` build type
-has no signing config. It needs the builder's own key, for example on the command line, as Ava's release workflow
-does:
+Published APKs (`ioBrokerSatellite-<version>.apk` on the
+[Releases page](https://github.com/smolo-de/ioBroker.SatelliteApp-Android/releases)) are the **release** variant,
+signed with `apksigner` and the project's release key. The key is kept outside the repository; the build files have
+no signing config for it. The steps, with placeholders:
 
 ```bash
-./gradlew :app:assembleRelease -PversionName=… -PversionCode=… \
-  -Pandroid.injected.signing.store.file=/path/to/keystore.jks \
-  -Pandroid.injected.signing.store.password=… \
-  -Pandroid.injected.signing.key.alias=… \
-  -Pandroid.injected.signing.key.password=…
+./gradlew :app:assembleRelease -PversionName=<version> -PversionCode=<code>
+# writes app/build/outputs/apk/release/ioBrokerSatellite-<version>-release-unsigned.apk
+apksigner sign --ks <keystore.jks> --ks-key-alias <alias> \
+  --out ioBrokerSatellite-<version>.apk \
+  app/build/outputs/apk/release/ioBrokerSatellite-<version>-release-unsigned.apk
+apksigner verify --print-certs ioBrokerSatellite-<version>.apk
 ```
+
+`apksigner` is part of the Android Build-Tools and asks for the passwords. Android does not install the unsigned APK.
+The release variant is not debuggable and therefore much faster (Compose in particular), and it logs only warnings
+and errors to logcat (`logging/AppLog.kt`). R8 stays off (`isMinifyEnabled = false`, as upstream): the release APK
+contains the same classes as the tested debug build, not shrunk or renamed. `assembleRelease` also runs
+`lintVitalRelease`, which stops the build on fatal lint findings.
+
+A debug APK (`:app:assembleDebug`) is signed with the debug key of the machine that built it
+(`~/.android/debug.keystore`, created by the Android tools). Android updates an installed app only with an APK of the
+same signature, so:
+
+- a self-built debug APK cannot update a released APK, and a released APK cannot update a debug build: uninstall the
+  app first (this deletes its settings and history);
+- a debug APK built on another machine cannot update one from this machine either. Keep building on the same machine
+  (or copy its debug keystore) if testers should be able to update in place.
 
 Ava's `.github/workflows/release.yml` is still in the repository; it expects keystore secrets that this fork does
 not have. Its tag trigger is therefore removed: it runs only when started by hand (`workflow_dispatch`), and a
@@ -159,7 +169,8 @@ run all tests; keep the fork's changes to upstream files small (ARCHITECTURE.md 
 
 ## Installing a build on a device
 
-- `adb install -r app/build/outputs/apk/debug/ioBrokerSatellite-<version>-debug.apk`
+- `adb install -r app/build/outputs/apk/debug/ioBrokerSatellite-<version>-debug.apk` (a self-built debug APK), or
+  `adb install -r ioBrokerSatellite-<version>.apk` (a released one)
 - or serve the newest APK in the LAN and download it with the browser of the phone:
 
   ```bash
@@ -172,6 +183,6 @@ run all tests; keep the fork's changes to upstream files small (ARCHITECTURE.md 
   file of `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/` (by modification time), so an old link
   keeps working after a rebuild. Allow the port in the firewall of the build machine. Stop it with Ctrl+C.
 
-  Note that an unsigned release APK is served too if it is newer than the debug APK; it cannot be installed.
+  An unsigned release APK is never offered (it cannot be installed); sign it first (see Signing).
 
 App log: the app logs through Timber to logcat (`adb logcat`).

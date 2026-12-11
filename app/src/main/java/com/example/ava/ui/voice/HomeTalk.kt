@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -35,7 +36,8 @@ fun HomeTalk(state: SatelliteState?, size: Dp = 168.dp) {
     }
     val voice by state.voice.collectAsStateWithLifecycle()
     val lock by state.display.lock.collectAsStateWithLifecycle()
-    val settings by state.settings.getFlow().collectAsStateWithLifecycle(DisplaySettings())
+    // WP6: one flow per store, not a new subscription on every recomposition
+    val settings by remember(state.settings) { state.settings.getFlow() }.collectAsStateWithLifecycle(DisplaySettings())
     val t = SatelliteStrings.of(settings.displayLanguage).voice
     val block = talkBlock(voice, lock.locked)
     HomeTalkView(voice.phase, block, ringLabel(voice.phase, block, t), size) { state.voiceControls.talk() }

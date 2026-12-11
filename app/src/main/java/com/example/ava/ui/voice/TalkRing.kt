@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -76,6 +76,13 @@ fun ringLook(phase: Phase, block: TalkBlock?): RingLook = when {
     else -> RingLook(VoiceColors.Idle, UiIcons.MICROPHONE, Color.White, true)
 }
 
+/** WP6: the ring moves only while listening (the halo) and thinking (the arc); otherwise it is drawn once. */
+fun ringAnimates(phase: Phase): Boolean = phase == Phase.Listening || phase == Phase.Thinking
+
+private val STILL: State<Float> = object : State<Float> {
+    override val value = 0f
+}
+
 /** The line under the ring: what a tap does, the phase, or why it is disabled. */
 fun ringLabel(phase: Phase, block: TalkBlock?, t: VoiceStrings): String = when {
     phase == Phase.Listening -> t.listening
@@ -101,13 +108,22 @@ fun TalkRing(
     description: String = "",
 ) {
     val look = ringLook(phase, block)
-    val transition = rememberInfiniteTransition(label = "talk ring")
-    val pulse by transition.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "pulse",
-    )
-    val spin by transition.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "spin",
-    )
+    // WP6: an infinite transition asks for a frame at every vsync while it exists, even when nothing reads it, so it
+    // is only composed while the ring moves (listening: the halo, thinking: the arc); the idle ring draws once
+    val pulse: State<Float>
+    val spin: State<Float>
+    if (ringAnimates(phase)) {
+        val transition = rememberInfiniteTransition(label = "talk ring")
+        pulse = transition.animateFloat(
+            0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart), label = "pulse",
+        )
+        spin = transition.animateFloat(
+            0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "spin",
+        )
+    } else {
+        pulse = STILL
+        spin = STILL
+    }
     Box(
         modifier.size(size)
             .semantics {
@@ -124,6 +140,7 @@ fun TalkRing(
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
             if (phase == Phase.Listening) {
                 // a halo that grows out of the ring
+                val pulse = pulse.value
                 drawCircle(look.color.copy(alpha = 0.45f * (1f - pulse)), ring + (r - ring) * pulse, c)
                 drawCircle(look.color.copy(alpha = 0.18f), r, c)
             }
@@ -132,7 +149,7 @@ fun TalkRing(
                 Phase.Thinking -> {
                     drawCircle(look.color.copy(alpha = 0.25f), ring, c, style = Stroke(stroke))
                     drawArc(
-                        look.color, spin - 90f, 110f, false,
+                        look.color, spin.value - 90f, 110f, false,
                         topLeft = Offset(c.x - ring, c.y - ring), size = Size(ring * 2, ring * 2),
                         style = Stroke(stroke, cap = StrokeCap.Round),
                     )

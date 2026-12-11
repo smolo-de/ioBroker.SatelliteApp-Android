@@ -14,7 +14,9 @@ So gehst du vor:
 - Logs: das Log beider Adapter in ioBroker (Instanz auf „debug“ stellen) und, wenn möglich, das App-Log per
   `adb logcat` (siehe Rückmeldung).
 
-Vorbereitung: beide Adapter installiert, Gerät im WLAN mit DHCP-Reservierung, APK gebaut (siehe
+Vorbereitung: beide Adapter installiert, Gerät im WLAN mit DHCP-Reservierung, die APK bereit: die veröffentlichte
+`ioBrokerSatellite-<version>.apk` von der
+[Releases-Seite](https://github.com/smolo-de/ioBroker.SatelliteApp-Android/releases) oder eine selbst gebaute (siehe
 [BUILD.md](BUILD.md)). Die Einrichtungsschritte stehen im [README](../README.de.md).
 
 Notiere für jedes Gerät: Modell, Android-Version, App-Version (Systemseite).
@@ -27,8 +29,10 @@ Notiere für jedes Gerät: Modell, Android-Version, App-Version (Systemseite).
 
 ## 1. Installation und Berechtigungen
 
-- [ ] **APK installieren.** APK per Dateimanager, `adb install -r` oder `tools/serve-apk.py` installieren.
-  Erwartet: Installation klappt, die App heißt „ioBroker Satellite“.
+- [ ] **APK installieren.** Die veröffentlichte APK im Browser des Geräts herunterladen und öffnen (oder per
+  Dateimanager oder `adb install -r`); eine selbst gebaute auch über `tools/serve-apk.py`. Ist schon eine APK mit
+  anderer Signatur installiert (selbst gebaute Debug-APK statt veröffentlichter oder umgekehrt), die App vorher
+  deinstallieren. Erwartet: Installation klappt, die App heißt „ioBroker Satellite“.
 - [ ] **[wichtig] Erster Start, Berechtigungen.** App öffnen. Erwartet: Android fragt nach dem Mikrofon und (ab
   Android 13) nach Benachrichtigungen. Beides erlauben. Danach erscheint der Startbildschirm mit Sprechtaste und
   rechts der Taste „Start“.
@@ -39,6 +43,8 @@ Notiere für jedes Gerät: Modell, Android-Version, App-Version (Systemseite).
 - [ ] **Benachrichtigung verweigert** (Android 13+). Erwartet: der Satellit startet trotzdem.
 - [ ] **Satellit starten.** Auf „Start“ tippen. Erwartet: eine dauerhafte Benachrichtigung (Kanal „Satellitendienst“)
   erscheint, kurz danach die Uhrseite.
+- [ ] **[wichtig] Doppelt starten.** Satellit stoppen, dann zweimal schnell auf „Start“ tippen. Erwartet: er startet
+  einmal, beide Adapter verbinden sich; nach „Stopp“ verschwindet die Benachrichtigung und ein neues „Start“ klappt.
 - [ ] **[wichtig] Gerätename.** Einstellungen öffnen (Systemseite → „App-Einstellungen“). Erwartet: „Name“ ist der
   Gerätename aus den Android-Einstellungen (sonst das Modell), nicht „Android Voice Assistant“.
 - [ ] **Seiten.** Erwartet: von der Uhr nach rechts wischen zeigt „System“ mit App-Version, Gerät, `IP: …:6053`,
@@ -289,4 +295,5 @@ Für jeden Fehler bitte:
    adb logcat -d > ava-log.txt
    ```
 
-   kurz nach dem Fehler ausführen, die Datei mitschicken.
+   kurz nach dem Fehler ausführen, die Datei mitschicken. Die veröffentlichte APK schreibt nur Warnungen und Fehler
+   ins Log; ein ausführliches Log gibt eine selbst gebaute Debug-APK.

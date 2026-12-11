@@ -57,6 +57,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
@@ -260,6 +261,20 @@ class SettingsEntitiesTest {
     }
 
     @Test
+    fun at_0_dB_the_streamed_chunks_pass_unchanged_and_uncopied() = runBlocking {
+        tuning.micGainDb.set(0f)
+        val stub = StubVoiceInput()
+        val input = GainVoiceInput(stub, tuning.micGainDb)
+        val got = scope.async { input.start().take(1).toList() }
+        withTimeout(5000) { while (stub.audioResults.subscriptionCount.value == 0) kotlinx.coroutines.delay(5) }
+        kotlinx.coroutines.delay(50)
+        val chunk = AudioResult.Audio(pcm(1000, -1000, 20000))
+        stub.audioResults.emit(chunk)
+        // WP6: the very same result object, no copy of the audio and no new wrapper per chunk
+        assertSame(chunk, got.await().single())
+    }
+
+    @Test
     fun the_wake_word_sensitivity_lowers_the_cutoffs_as_the_firmware() = runBlocking {
         val e = entities()
         val words = listOf(ExternalWakeWordsTest.fakeWord("iobroker", "ioBroker")) // cutoff 0.97
@@ -335,6 +350,12 @@ class SettingsEntitiesTest {
         runCurrent()
         assertEquals(-1f, seconds.last())
         assertEquals("-", names.last())
+        // WP6: without a running timer (none, or only a paused one) nothing counts down
+        timers.value = listOf(VoiceTimer.Paused("p", "Pause", 10.minutes, 30.seconds))
+        runCurrent()
+        val reported = seconds.size
+        advanceTimeBy(3600_000L)
+        assertEquals(reported, seconds.size)
         job.cancel(); job2.cancel(); attached.cancel()
     }
 

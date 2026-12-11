@@ -28,6 +28,7 @@ import com.example.ava.utils.setTrustAllSSLCertificates
 import com.example.ava.utils.translate
 import com.example.ava.wakelocks.WifiWakeLock
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -61,6 +62,9 @@ class VoiceSatelliteService() : LifecycleService() {
     private val _voiceSatellite = MutableStateFlow<EspHomeDevice?>(null)
     private val _satellite = MutableStateFlow<Satellite?>(null)
 
+    /** WP6: one start at a time; a stop cancels a start in progress (main thread only). */
+    private val startFlight = StartFlight()
+
     /** The state of the device UI while the satellite runs (docs/ARCHITECTURE.md §6.4), else null. */
     val satelliteState: Flow<SatelliteState?> = _satellite.map { it?.state }
 
@@ -86,11 +90,13 @@ class VoiceSatelliteService() : LifecycleService() {
     }
 
     fun stopVoiceSatellite() {
+        // a start in progress is cancelled: it closes what it builds (restart: the next start runs afresh)
+        val startCancelled = startFlight.cancel()
         val satellite = _satellite.getAndUpdate { null }
         _voiceSatellite.value = null
-        if (satellite != null) {
+        if (satellite != null || startCancelled) {
             Timber.d("Stopping voice satellite")
-            satellite.close()
+            satellite?.close()
             voiceSatelliteNsd.getAndSet(null)?.unregister(this)
             wifiWakeLock.release()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -122,35 +128,69 @@ class VoiceSatelliteService() : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lifecycleScope.launch {
             // already started?
-            if (_voiceSatellite.value == null) {
-                Timber.d("Starting voice satellite")
-                // WP5: refused (background, microphone type on Android 14+): stay stopped instead of crashing
-                val foreground = tryStartForeground {
-                    startForeground(
-                        2,
-                        createVoiceSatelliteServiceNotification(
-                            this@VoiceSatelliteService,
-                            Stopped.translate(localized().resources)
-                        )
-                    )
-                }
-                if (!foreground) {
+            if (_voiceSatellite.value != null) return@launch
+            // WP6: single-flight; the start suspends, so a second intent must not build a second satellite
+            val ticket = startFlight.begin()
+            if (ticket == null) {
+                Timber.d("Voice satellite start already in progress")
+                return@launch
+            }
+            try {
+                startSatellite(ticket)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // WP6: logged, the satellite stays stopped and the next start works
+                Timber.e(e, "Starting the voice satellite failed")
+                if (startFlight.isCurrent(ticket)) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
-                    return@launch
                 }
-                satelliteSettingsStore.ensureMacAddressIsSet()
-                val settings = satelliteSettingsStore.get()
-                val satellite = satelliteBuilder.build(lifecycleScope.coroutineContext) {
-                    restartVoiceSatellite()
-                }
-                satellite.start()
-                _satellite.value = satellite
-                _voiceSatellite.value = satellite.device
-                voiceSatelliteNsd.set(registerVoiceSatelliteNsd(settings))
-                wifiWakeLock.acquire()
+            } finally {
+                startFlight.finish(ticket)
             }
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    @androidx.annotation.RequiresPermission(android.Manifest.permission.RECORD_AUDIO)
+    private suspend fun startSatellite(ticket: Long) {
+        Timber.d("Starting voice satellite")
+        // WP5: refused (background, microphone type on Android 14+): stay stopped instead of crashing
+        val foreground = tryStartForeground {
+            startForeground(
+                2,
+                createVoiceSatelliteServiceNotification(
+                    this@VoiceSatelliteService,
+                    Stopped.translate(localized().resources)
+                )
+            )
+        }
+        if (!foreground) {
+            stopSelf()
+            return
+        }
+        satelliteSettingsStore.ensureMacAddressIsSet()
+        val settings = satelliteSettingsStore.get()
+        val satellite = satelliteBuilder.build(lifecycleScope.coroutineContext) {
+            restartVoiceSatellite()
+        }
+        // WP6: a stop (or restart) came while building: this start is void, its satellite never runs
+        if (!startFlight.isCurrent(ticket)) {
+            Timber.d("Voice satellite start cancelled by a stop")
+            satellite.close()
+            return
+        }
+        try {
+            satellite.start()
+        } catch (e: Exception) {
+            satellite.close()
+            throw e
+        }
+        _satellite.value = satellite
+        _voiceSatellite.value = satellite.device
+        voiceSatelliteNsd.set(registerVoiceSatelliteNsd(settings))
+        wifiWakeLock.acquire()
     }
 
     fun startNetworkSettingsObserver() = satelliteSettingsStore.trustAllSSLCerts.onEach {
@@ -186,6 +226,7 @@ class VoiceSatelliteService() : LifecycleService() {
         )
 
     override fun onDestroy() {
+        startFlight.cancel()
         _voiceSatellite.value = null
         _satellite.getAndUpdate { null }?.close()
         voiceSatelliteNsd.getAndSet(null)?.unregister(this)

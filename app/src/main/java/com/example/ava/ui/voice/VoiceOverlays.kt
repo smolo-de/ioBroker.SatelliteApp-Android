@@ -24,7 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -74,18 +76,36 @@ fun BoxScope.VoiceOverlays(voice: VoiceUiState, clock: Clock, controls: VoiceCon
     if (voice.ringing) RingingScreen(voice.ringingName, onStop = controls::stopRinging)
 }
 
-/** The satellite clock, every 100 ms while [ticking] (the running time of a stage). */
+/**
+ * The satellite clock, every 100 ms while [ticking] (the running time of a stage). WP6: returned as a function, so
+ * only the composable that calls it (the timing line) is recomposed ten times a second, not the whole overlay.
+ */
 @Composable
-fun rememberNowMs(clock: Clock, ticking: Boolean): Long {
-    var now by remember { mutableLongStateOf(clock.nowMs()) }
+fun rememberNowMs(clock: Clock, ticking: Boolean): () -> Long {
+    val now = remember { mutableLongStateOf(clock.nowMs()) }
     LaunchedEffect(ticking) {
-        now = clock.nowMs()
+        now.longValue = clock.nowMs()
         while (ticking) {
             delay(100)
-            now = clock.nowMs()
+            now.longValue = clock.nowMs()
         }
     }
-    return if (ticking) now else clock.nowMs()
+    val isTicking by rememberUpdatedState(ticking)
+    return remember(clock) { { if (isTicking) now.longValue else clock.nowMs() } }
+}
+
+/** The timing line ([timingLine]); the only part of the overlays that reads [nowMs]. */
+@Composable
+private fun TimingText(
+    request: RequestTiming?,
+    nowMs: () -> Long,
+    size: TextUnit,
+    color: Color,
+    modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.Start,
+) {
+    val t = LocalSatelliteStrings.current.voice
+    TileText(timingLine(request, nowMs(), t), size, color, modifier, align = align)
 }
 
 /**
@@ -111,7 +131,7 @@ fun heardLine(voice: VoiceUiState, yes: String, no: String): String = when {
 @Composable
 private fun ConversationBox(
     voice: VoiceUiState,
-    nowMs: Long,
+    nowMs: () -> Long,
     running: Boolean,
     onDismiss: () -> Unit,
     onCancel: () -> Unit,
@@ -156,8 +176,8 @@ private fun ConversationBox(
                     BigButton(s.no, VoiceColors.No) { onConfirm(false) }
                 }
             } else {
-                TileText(
-                    timingLine(voice.request, nowMs, t), m.font(14), SatelliteColors.Dim,
+                TimingText(
+                    voice.request, nowMs, m.font(14), SatelliteColors.Dim,
                     Modifier.fillMaxWidth(), align = TextAlign.Center,
                 )
             }
@@ -184,7 +204,7 @@ private fun phaseColor(phase: Phase): Color = when (phase) {
 
 /** While listening or thinking without the box: a card at the bottom with the phase, its time and Abbrechen. */
 @Composable
-private fun BoxScope.RequestCard(voice: VoiceUiState, nowMs: Long, onCancel: () -> Unit) {
+private fun BoxScope.RequestCard(voice: VoiceUiState, nowMs: () -> Long, onCancel: () -> Unit) {
     val m = LocalScreenMetrics.current
     val t = LocalSatelliteStrings.current.voice
     val look = ringLook(voice.phase, null)
@@ -200,7 +220,7 @@ private fun BoxScope.RequestCard(voice: VoiceUiState, nowMs: Long, onCancel: () 
         MdiIcon(look.icon, look.color, m.px(30))
         Column(Modifier.weight(1f).padding(horizontal = m.px(8))) {
             TileText(phaseLine(voice, t), m.font(18), Color.White)
-            TileText(timingLine(voice.request, nowMs, t), m.font(14), SatelliteColors.Date)
+            TimingText(voice.request, nowMs, m.font(14), SatelliteColors.Date)
         }
         CancelButton(t.cancel, onCancel)
     }

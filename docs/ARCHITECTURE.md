@@ -454,3 +454,31 @@ export JAVA_HOME="C:/Android/jdk-17…"        # portable JDK 17
 # local.properties: sdk.dir=C\:\\Android\\sdk  (not tracked)
 ./gradlew :app:assembleDebug :app:testDebugUnitTest :display:test
 ```
+
+## 12. Performance and energy (WP6)
+
+The satellite listens all day, so the rule is: **nothing runs periodically while nothing is pending**, and nothing
+in the UI runs while it cannot be seen.
+
+- **Lock timer:** `DisplayCore` does not poll. `ScreenLock.nextDeadline()` gives the next moment at which the lock
+  changes by itself (end of the PIN wait, relock of mode 0 or 1); one coroutine waits for it and is re-planned after
+  every change. No lock, a locked screen and mode 2 plan nothing.
+- **Clock:** wakes at the minute; every second only while a timer runs. It stops while the activity is not started
+  (screen off, app in the background) and while the screen is dark by night mode.
+- **Animations:** the talk ring's infinite transition exists only while it pulses (listening, thinking); an idle
+  clock page requests no frames. The running time of a request recomposes one small text, not the whole overlay.
+- **Tiles:** a value update keeps the `Tile` instances of untouched slots, so only the changed tile recomposes and
+  redraws (each tile is its own layer).
+- **Logging:** release builds plant a tree that passes warnings and errors only and builds no stack trace for a
+  dropped line; the per-message protobuf dump in `EspHomeDevice` is built only when a debug build runs or a client
+  subscribed to logs (`logging/AppLog.kt`).
+- **Audio:** feature extraction runs once for all wake word models; a muted microphone is not captured at all
+  (`AudioRecord` released, interpreters closed); at 0 dB gain the streamed chunks pass through uncopied. While the
+  screen is locked the microphone keeps running on purpose: the stop word, announcements with a follow-up and a
+  warm model after unlocking need it.
+- **Locks:** the partial wake lock and the Wi-Fi lock are held while the satellite runs (the adapters dial the
+  device) and are not reference-counted, so one release always frees them.
+- **Build:** the published APK is the `release` variant (not debuggable, R8 off as upstream, baseline profile
+  included), signed outside the build with `apksigner`.
+
+Only a device can confirm the actual savings (`dumpsys batterystats`, `dumpsys gfxinfo`); see `docs/TESTING.md`.

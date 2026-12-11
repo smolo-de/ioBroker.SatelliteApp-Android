@@ -21,6 +21,9 @@ class WifiWakeLock {
         // Allow the screen to turn off but keep CPU awake for processing audio data
         wakeLock = (context.getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$tag::Wakelock")
+            // WP6: one release() frees the lock whatever happened before (a second start of the service would
+            // otherwise acquire it twice and the stop leave it held: the CPU would never sleep again)
+            .apply { setReferenceCounted(false) }
 
         // Ideally the wifi lock should keep the wifi connected whilst the screen is off to maintain
         // the connection to any connected clients. This requires WIFI_MODE_FULL_HIGH_PERF, however
@@ -35,7 +38,7 @@ class WifiWakeLock {
         wifiLock = (context.getSystemService(WIFI_SERVICE) as WifiManager).createWifiLock(
             wifiLockType,
             "$tag::WifiLock"
-        )
+        ).apply { setReferenceCounted(false) }
     }
 
     @SuppressLint("WakelockTimeout")

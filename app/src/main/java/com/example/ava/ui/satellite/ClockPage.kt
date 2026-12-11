@@ -18,7 +18,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,14 +43,41 @@ import com.example.ava.ui.tiles.UiIcons
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-/** The wall time, once per second (aligned to the second), from [now]. */
+/**
+ * Milliseconds until the screen next shows something else (WP6): the next full second while [everySecond] (a
+ * running timer counts down in seconds), else the next full minute of the wall time [wallMs] (the clock shows
+ * minutes), or earlier the next full minute of [uptimeMs] (the system page shows the uptime in minutes).
+ */
+fun nextWallTickMs(wallMs: Long, everySecond: Boolean, uptimeMs: Long? = null): Long {
+    if (everySecond) return 1000L - wallMs.mod(1000L)
+    val toMinute = 60_000L - wallMs.mod(60_000L)
+    val toUptimeMinute = uptimeMs?.let { 60_000L - it.coerceAtLeast(0).mod(60_000L) } ?: Long.MAX_VALUE
+    return minOf(toMinute, toUptimeMinute)
+}
+
+/**
+ * The wall time from [now], read again when the screen would change ([nextWallTickMs]): every second while
+ * [everySecond], otherwise at the minute (and at the minute of [uptimeMs]). Nothing runs while the activity is not
+ * started (screen off, app in the background) or while [active] is false (the screen is dark); the time is read at
+ * once when it may run again.
+ */
 @Composable
-fun rememberWallTime(now: () -> LocalDateTime): LocalDateTime {
+fun rememberWallTime(
+    now: () -> LocalDateTime,
+    everySecond: Boolean = true,
+    active: Boolean = true,
+    uptimeMs: (() -> Long)? = null,
+): LocalDateTime {
     var time by remember { mutableStateOf(now()) }
-    LaunchedEffect(now) {
-        while (true) {
-            time = now()
-            delay(1000L - (System.currentTimeMillis() % 1000L))
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val uptime by rememberUpdatedState(uptimeMs)
+    LaunchedEffect(now, everySecond, active, lifecycle) {
+        if (!active) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                time = now()
+                delay(nextWallTickMs(System.currentTimeMillis(), everySecond, uptime?.invoke()))
+            }
         }
     }
     return time

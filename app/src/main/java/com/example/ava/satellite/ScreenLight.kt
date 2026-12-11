@@ -16,7 +16,8 @@ sealed interface ScreenLight {
 const val WAKE_AFTER_TOUCH_MS = 10_000L
 
 /**
- * The brightness of the screen (the backlight part of the 250 ms interval in base/display.yaml).
+ * The brightness of the screen (what the firmware sets in the 250 ms interval of base/display.yaml; here derived
+ * from the state whenever it changes, nothing polls).
  *
  * @param core `DisplayCore.brightness`: null = never set, 0 = dark, 5..100 = the day brightness
  * @param day the remembered day brightness ([DisplaySettings.dayBrightness]), used while [core] is null (after a

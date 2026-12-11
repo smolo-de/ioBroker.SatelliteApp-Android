@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ava.display.PAGES
 import com.example.ava.display.TileBoard
+import com.example.ava.esphome.voiceassistant.VoiceTimer
 import com.example.ava.satellite.DisplaySettings
 import com.example.ava.satellite.SatelliteState
 import com.example.ava.satellite.ScreenLight
@@ -94,7 +95,8 @@ fun SatelliteScreen(
     val timers by state.timers.collectAsStateWithLifecycle()
     val historyEntries by (state.history?.entries ?: remember { MutableStateFlow(emptyList()) })
         .collectAsStateWithLifecycle()
-    val settings by state.settings.getFlow().collectAsStateWithLifecycle(DisplaySettings())
+    // WP6: one flow per store; a new one on every recomposition (a tile value, a touch) would subscribe again
+    val settings by remember(state.settings) { state.settings.getFlow() }.collectAsStateWithLifecycle(DisplaySettings())
     val language = settings.displayLanguage
     val strings = SatelliteStrings.of(language)
     val scope = rememberCoroutineScope()
@@ -175,7 +177,14 @@ fun SatelliteScreen(
         ) {
             val metrics = ScreenMetrics.of(maxWidth, maxHeight, LocalDensity.current)
             CompositionLocalProvider(LocalScreenMetrics provides metrics) {
-                val time = rememberWallTime(now)
+                // WP6: the clock shows minutes; seconds only while a timer counts down on it. Nothing ticks under
+                // the dark scrim, nor while the activity is stopped (rememberWallTime).
+                val time = rememberWallTime(
+                    now,
+                    everySecond = timers.any { it is VoiceTimer.Running },
+                    active = light != ScreenLight.Dark,
+                    uptimeMs = { state.clock.nowMs() - state.info.startedAtMs },
+                )
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),

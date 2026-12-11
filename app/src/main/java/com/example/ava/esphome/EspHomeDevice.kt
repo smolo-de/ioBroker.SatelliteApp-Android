@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.example.ava.logging.AppLog
 import timber.log.Timber
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
@@ -252,7 +253,8 @@ class EspHomeDevice(
         .launchIn(scope)
 
     private suspend fun handleMessageInternal(session: ClientSession, message: MessageLite) {
-        Timber.d("Received message from ${session.id}: ${message.javaClass.simpleName} $message")
+        // WP6: the message as text (protobuf-lite reflection) only when someone reads debug lines
+        if (AppLog.debugEnabled) Timber.d("Received message from ${session.id}: ${message.javaClass.simpleName} $message")
         try {
             handleMessage(session, message)
         } catch (e: CancellationException) {
@@ -397,7 +399,8 @@ class EspHomeDevice(
     private suspend fun sendTo(client: ClientId, message: MessageLite) {
         // Don't log sending a log response, it will trigger
         // another log response causing an infinite loop
-        if (message !is SubscribeLogsResponse) {
+        // WP6: every microphone chunk passes here while streaming; build the text only when someone reads it
+        if (message !is SubscribeLogsResponse && AppLog.debugEnabled) {
             Timber.d("Sending message to $client: ${message.javaClass.simpleName} $message")
         }
         server.send(client, message)

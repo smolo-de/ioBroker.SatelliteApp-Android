@@ -112,7 +112,8 @@ internal class ScreenLock(private val store: KeyValueStore, private val report: 
     }
 
     /**
-     * Every 250 ms (`ScreenLock::tick`): the end of a wait, and relocking. Returns true when something changed.
+     * `ScreenLock::tick` of the firmware (every 250 ms there; here at [nextDeadline]): the end of a wait, and
+     * relocking. Returns true when something changed.
      * [msSinceTouch]: since the last touch; [clockByItself]: the display just went back to the clock by itself.
      */
     fun tick(now: Long, msSinceTouch: Long, clockByItself: Boolean): Boolean {
@@ -134,6 +135,24 @@ internal class ScreenLock(private val store: KeyValueStore, private val report: 
             changed = true
         }
         return changed
+    }
+
+    /**
+     * The first time on the clock at which [tick] would change something: the end of the wait, or the relock of
+     * mode 0 (more than [minutes] since [lastTouchMs]) or mode 1 (more than a minute). Null = nothing ever comes
+     * by itself (lock off, locked, mode 2, no wait), so nothing needs to run until the next action or touch.
+     */
+    fun nextDeadline(lastTouchMs: Long): Long? {
+        var due = lockoutUntil
+        if (enabled && !lockedFlag) {
+            val relock = when (mode) {
+                0 -> lastTouchMs + minutes * 60_000L + 1
+                1 -> lastTouchMs + CLOCK_FALLBACK_MS + 1
+                else -> null
+            }
+            if (relock != null && (due == null || relock < due)) due = relock
+        }
+        return due
     }
 
     private fun load() {

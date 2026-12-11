@@ -74,6 +74,16 @@ Settings, language and start (work package 5):
 - **Device name**: a fresh install takes the device's own name instead of "Android Voice Assistant".
 - Documentation: `README.md`, `README.de.md`, `docs/BUILD.md`, `docs/TESTING.md`.
 
+Performance and energy (work package 6):
+
+- **Idle behaviour**: the screen lock of the `:display` module waits for its next deadline instead of a 250 ms
+  tick; the clock reads the time once a minute (every second only while a timer runs), not while the screen is dark
+  or the app is in the background; the talk ring animates only while listening or thinking.
+- **Release logging** (`app/.../logging/AppLog.kt`, `AvaApplication`): a release build logs only warnings and errors;
+  `EspHomeDevice` formats its per-message debug lines only when a log is wanted.
+- `WifiWakeLock`: the wake lock and Wi-Fi lock are not reference-counted, so one release always frees them;
+  `VoiceSatelliteService` starts single-flight (a second start while one runs does nothing; a stop cancels it).
+
 Removed:
 
 - **Tasker integration** (Ava's `app/.../tasker/`, its three plugin activities, strings and `docs/TASKER.md`): its
