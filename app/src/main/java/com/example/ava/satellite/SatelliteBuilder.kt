@@ -160,15 +160,16 @@ fun wireSatellite(
 
     // the settings entities (WP4): timers, and the day brightness applied as the display_brightness action does
     val brightnessAction = display.actions.firstOrNull { it.name == "display_brightness" }
+    val setDayBrightness: suspend (Int) -> Unit = { value ->
+        // as the firmware's number: a screen the adapter darkened stays dark, the value applies when it lights
+        if (display.brightness.value == 0 || brightnessAction == null) displaySettings.dayBrightness.set(value)
+        else brightnessAction.handler(ActionCall(mapOf("brightness" to value)))
+    }
     settingsEntities?.attach(
         scope = scope,
         timers = timers,
         stopRinging = { voiceAssistant.stopTimer() },
-        setDayBrightness = { value ->
-            // as the firmware's number: a screen the adapter darkened stays dark, the value applies when it lights
-            if (display.brightness.value == 0 || brightnessAction == null) displaySettings.dayBrightness.set(value)
-            else brightnessAction.handler(ActionCall(mapOf("brightness" to value)))
-        },
+        setDayBrightness = setDayBrightness,
     )
 
     // the conversation box, the timing and the history (§7.1)
@@ -242,6 +243,7 @@ fun wireSatellite(
         restart = restart,
         voiceControls = controls,
         history = history,
+        setDayBrightness = setDayBrightness,
     )
     return Satellite(device, state, scope)
 }

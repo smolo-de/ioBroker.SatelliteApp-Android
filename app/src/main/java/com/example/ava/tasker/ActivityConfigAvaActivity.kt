@@ -1,5 +1,6 @@
 package com.example.ava.tasker
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.ava.R
+import com.example.ava.language.AppLanguage
 import com.example.ava.ui.screens.settings.components.SwitchSetting
 import com.example.ava.ui.theme.AvaTheme
 import com.joaomgcd.taskerpluginlibrary.config.TaskerPluginConfig
@@ -48,6 +50,11 @@ class ActivityConfigAvaActivity : ComponentActivity(),
 
     override fun assignFromInput(input: TaskerInput<AvaActivityInput>) {
         inputState = input.regular
+    }
+
+    // WP5: in the UI language of the app
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -65,7 +65,8 @@ fun satellitePages(board: TileBoard): List<Int> = listOf(PAGE_SYSTEM, PAGE_CLOCK
  * (WP4); its history icon opens the history page (not while locked).
  *
  * @param state the holder of the satellite service (§6.4)
- * @param onOpenApp the gear and "App settings": Ava's home screen (with its settings)
+ * @param onOpenApp the gear: Ava's home screen (with its settings)
+ * @param onSettings "App settings" of the system page: the settings screen (WP5)
  * @param now the wall time of the clock (replaceable for screenshots)
  * @param voiceOverlays **OVERLAY SLOT for WP4.** Drawn over every page, the keypad and the adapter overlay, under the
  *   dark scrim: listening, thinking, the answer with Ja / Nein, ringing ("Stopp", a touch anywhere stops), the volume
@@ -78,6 +79,7 @@ fun SatelliteScreen(
     state: SatelliteState,
     onOpenApp: () -> Unit,
     modifier: Modifier = Modifier,
+    onSettings: () -> Unit = onOpenApp,
     now: () -> LocalDateTime = { LocalDateTime.now() },
     voiceOverlays: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -149,6 +151,8 @@ fun SatelliteScreen(
         coreBrightness, settings.dayBrightness, touchAwake || voice.phase.active || voice.ringing, settings.nightLevel,
     )
     WindowBrightness(light)
+    // WP5: keep the screen on and hide the system bars while this screen is shown (docs/ARCHITECTURE.md §7.2)
+    WindowOptions(settings.keepScreenOnMode, settings.fullScreen)
 
     CompositionLocalProvider(LocalSatelliteStrings provides strings, LocalDisplayLanguage provides language) {
         BoxWithConstraints(
@@ -201,11 +205,8 @@ fun SatelliteScreen(
                                 uptimeMs = remember(time) { state.clock.nowMs() - state.info.startedAtMs },
                             ),
                             language = language,
-                            experimentalAsk = settings.experimentalOverlayAsk,
-                            onLanguage = { scope.launch { state.settings.language.set(it) } },
-                            onExperimentalAsk = { scope.launch { state.settings.experimentalOverlayAsk.set(it) } },
                             onRestart = { askRestart = true },
-                            onAppSettings = onOpenApp,
+                            onAppSettings = onSettings,
                         )
                         in 1..PAGES -> TileGrid(
                             tiles = board.tilesOf(key),

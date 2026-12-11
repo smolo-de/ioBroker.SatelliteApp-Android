@@ -44,15 +44,12 @@ fun SessionInfo.displayName(): String = clientInfo.ifEmpty { remoteAddress ?: cl
 
 /**
  * The system page (page_system of base/display.yaml): app version, device, IP and port, the connected clients,
- * uptime, restart (asks first). Also the display language and the experimental overlay_ask switch.
+ * uptime, the UI language, restart (asks first) and the way to the app settings, where the language is chosen.
  */
 @Composable
 fun SystemPage(
     system: SystemInfo,
     language: DisplayLanguage,
-    experimentalAsk: Boolean,
-    onLanguage: (DisplayLanguage) -> Unit,
-    onExperimentalAsk: (Boolean) -> Unit,
     onRestart: () -> Unit,
     onAppSettings: () -> Unit,
 ) {
@@ -84,28 +81,8 @@ fun SystemPage(
                 TileText("  ${session.displayName()}$voice", text, SatelliteColors.SystemText)
             }
         }
-        Spacer(Modifier.height(m.px(12)))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TileText("${t.language}:", text, SatelliteColors.SystemText)
-            for (l in DisplayLanguage.entries) {
-                Spacer(Modifier.width(m.px(8)))
-                FlatButton(
-                    l.label, if (l == language) TileColors.TileOn else SatelliteColors.Button, fontPx = 16,
-                ) { onLanguage(l) }
-            }
-        }
-        Spacer(Modifier.height(m.px(10)))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                TileText(t.experimentalAsk, m.font(16), SatelliteColors.SystemText, maxLines = 2)
-                TileText(t.experimentalAskHint, m.font(14), SatelliteColors.Dim)
-            }
-            Spacer(Modifier.width(m.px(8)))
-            FlatButton(
-                if (experimentalAsk) t.yes else t.no,
-                if (experimentalAsk) TileColors.TileOn else SatelliteColors.Button, fontPx = 16,
-            ) { onExperimentalAsk(!experimentalAsk) }
-        }
+        // WP5: the language and the experimental switch live in the app settings (docs/ARCHITECTURE.md §7.2)
+        TileText("${t.language}: ${language.label}", text, SatelliteColors.SystemText)
         Spacer(Modifier.height(m.px(14)))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             FlatButton(t.appSettings, SatelliteColors.Button, onClick = onAppSettings)

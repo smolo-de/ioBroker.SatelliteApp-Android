@@ -13,12 +13,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ava.satellite.DisplayLanguage
 import com.example.ava.satellite.DisplaySettings
 import com.example.ava.satellite.SatelliteState
 import com.example.ava.satellite.TalkBlock
 import com.example.ava.satellite.VoiceUiState
 import com.example.ava.satellite.talkBlock
+import com.example.ava.ui.satellite.LocalSatelliteStrings
 import com.example.ava.ui.satellite.SatelliteStrings
 
 /**
@@ -28,7 +28,8 @@ import com.example.ava.ui.satellite.SatelliteStrings
 @Composable
 fun HomeTalk(state: SatelliteState?, size: Dp = 168.dp) {
     if (state == null) {
-        val t = SatelliteStrings.of(DisplayLanguage.fromLocale()).voice
+        // the UI language of the app (MainActivity provides it), not the system's
+        val t = LocalSatelliteStrings.current.voice
         HomeTalkView(VoiceUiState.Phase.NotConnected, TalkBlock.NotConnected, t.notRunning, size) {}
         return
     }

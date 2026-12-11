@@ -14,6 +14,7 @@ import androidx.compose.material3.TopAppBarDefaults.topAppBarColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavController
 import com.example.ava.R
 
@@ -52,7 +53,7 @@ fun BackNavigationBar(
         ) {
             Icon(
                 painter = painterResource(R.drawable.arrow_back_24px),
-                contentDescription = "Back",
+                contentDescription = stringResource(R.string.label_back),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }

@@ -24,7 +24,7 @@ const val DEFAULT_MAC_ADDRESS = "00:00:00:00:00:00"
 
 @Serializable
 data class VoiceSatelliteSettings(
-    val name: String = "Android Voice Assistant",
+    val name: String = AVA_DEFAULT_NAME,
     val serverPort: Int = DEFAULT_SERVER_PORT,
     val macAddress: String = DEFAULT_MAC_ADDRESS,
     val autoStart: Boolean = false,
@@ -45,7 +45,10 @@ object VoiceSatelliteSettingsModule {
     fun provideVoiceSatelliteSettingsStore(@ApplicationContext context: Context): VoiceSatelliteSettingsStore =
         object : VoiceSatelliteSettingsStore,
             SettingsStore<VoiceSatelliteSettings> by SettingsStoreImpl(
-                default = DEFAULT,
+                // WP5: the device's own name on a fresh install; a stored or kept name stays
+                default = voiceSatelliteDefaults(context.dataStoreFile(SETTINGS_FILE_NAME).exists()) {
+                    context.deviceName()
+                },
                 produceFile = { context.dataStoreFile(SETTINGS_FILE_NAME) },
                 serializer = VoiceSatelliteSettings.serializer()
             ) {}

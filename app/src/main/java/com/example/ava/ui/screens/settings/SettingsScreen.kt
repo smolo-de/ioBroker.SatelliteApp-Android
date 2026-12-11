@@ -25,12 +25,22 @@ import com.example.ava.ui.screens.settings.components.SettingItem
 import com.example.ava.ui.screens.settings.components.SettingsList
 import com.example.ava.ui.screens.settings.components.SwitchSetting
 import com.example.ava.ui.screens.settings.components.TextSetting
+import com.example.ava.ui.services.ServiceViewModel
 
+/**
+ * Ava's settings screen. WP5 (docs/ARCHITECTURE.md §7.2) adds the satellite groups (language at the top; display,
+ * voice and start before the sounds), see [SatelliteSettings.kt][languageSettings].
+ *
+ * @param serviceViewModel the running satellite (day brightness through it, restart after a start-time setting);
+ *   null in screenshots
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     navController: NavController,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    satelliteViewModel: SatelliteSettingsViewModel = hiltViewModel(),
+    serviceViewModel: ServiceViewModel? = hiltViewModel(),
 ) = BackNavigationScreen(
     navController = navController,
     title = stringResource(R.string.label_settings),
@@ -39,9 +49,12 @@ fun SettingsScreen(
     val microphoneState by viewModel.microphoneSettingsState.collectAsStateWithLifecycle(null)
     val playerState by viewModel.playerSettingsState.collectAsStateWithLifecycle(null)
     val disabledLabel = stringResource(R.string.label_disabled)
+    val satelliteUi by satelliteViewModel.state.collectAsStateWithLifecycle(null)
+    val satelliteActions = rememberSatelliteSettingsActions(satelliteViewModel, serviceViewModel)
 
     SettingsList(innerPadding) {
         val enabled = satelliteState != null
+        languageSettings(satelliteUi, satelliteActions)
         item {
             TextSetting(
                 name = stringResource(R.string.label_voice_satellite_name),
@@ -51,15 +64,7 @@ fun SettingsScreen(
                 onConfirmRequest = { viewModel.saveName(it) }
             )
         }
-        item {
-            SwitchSetting(
-                name = stringResource(R.string.label_voice_satellite_autostart),
-                description = stringResource(R.string.description_voice_satellite_autostart),
-                value = satelliteState?.autoStart ?: false,
-                enabled = enabled,
-                onCheckedChange = { viewModel.saveAutoStart(it) }
-            )
-        }
+        // WP5: Ava's autostart is "start with the device" in the group Start (startSettings)
         item {
             SelectSetting(
                 name = stringResource(R.string.label_voice_satellite_first_wake_word),
@@ -108,6 +113,9 @@ fun SettingsScreen(
         item {
             HorizontalDivider()
         }
+        displaySettings(satelliteUi, satelliteActions)
+        voiceSettings(satelliteUi, satelliteActions)
+        startSettings(satelliteUi, satelliteActions)
         item {
             SectionTitle(stringResource(R.string.label_sounds))
         }

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.os.Bundle
 import com.example.ava.R
+import com.example.ava.language.localized
 import com.joaomgcd.taskerpluginlibrary.action.TaskerPluginRunnerActionNoOutputOrInput
 import com.joaomgcd.taskerpluginlibrary.config.TaskerPluginConfig
 import com.joaomgcd.taskerpluginlibrary.config.TaskerPluginConfigHelperNoOutputOrInput
@@ -31,7 +32,7 @@ class ActivityConfigStopRinging : Activity(), TaskerPluginConfigNoInput {
 class StopRingingRunner : TaskerPluginRunnerActionNoOutputOrInput() {
     override fun run(context: Context, input: TaskerInput<Unit>): TaskerPluginResult<Unit> {
         val cb = callback
-            ?: return TaskerPluginResultError(Exception(context.getString(R.string.tasker_action_error_not_running)))
+            ?: return TaskerPluginResultError(Exception(context.localized().getString(R.string.tasker_action_error_not_running)))
         cb()
         return TaskerPluginResultSucess()
     }

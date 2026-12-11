@@ -121,12 +121,16 @@ fun checkTfliteHeader(model: ByteArray) {
  *
  * @param checkModel throws when the model cannot run here; on the device a TFLite check
  *   (`checkMicroWakeWordModel`), in JVM tests [checkTfliteHeader]. The header check always runs first.
+ * @param active the ids of the active wake words, never removed to make room (WP5: any LAN client can offer
+ *   URLs, so the store keeps at most [maxStored] models; the oldest inactive one goes first)
  */
 class ExternalWakeWordStore(
     private val dir: File,
     private val fetcher: HttpFetcher = UrlConnectionFetcher(),
     private val checkModel: (ByteArray) -> Unit = {},
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val active: suspend () -> Set<String> = { emptySet() },
+    private val maxStored: Int = MAX_STORED,
 ) : ExternalWakeWords {
     @Volatile
     private var offers: List<ExternalWakeWordOffer> = emptyList()
@@ -171,6 +175,7 @@ class ExternalWakeWordStore(
                 throw ModelRejected("SHA-256 does not match the offer")
             checkTfliteHeader(model)
             checkModel(model)
+            if (!makeRoom(active())) throw ModelRejected("store full: all $maxStored stored wake words are active")
             write(id, manifest.copy(model = "$id.tflite"), model)
             Timber.i("External wake word %s (%s) stored from %s", id, manifest.wake_word, modelUrl)
             true
@@ -179,6 +184,26 @@ class ExternalWakeWordStore(
             Timber.w(e, "External wake word %s: download failed", id)
             false
         }
+    }
+
+    /**
+     * Removes the oldest stored models (by file time, then id) that are not in [keep] until one more fits under
+     * [maxStored]. False when that is impossible (every stored model is active).
+     */
+    private fun makeRoom(keep: Set<String>): Boolean {
+        val models = dir.listFiles { f -> f.isFile && f.name.endsWith(".tflite") }.orEmpty()
+            .map { it.name.removeSuffix(".tflite") to it.lastModified() }
+        var excess = models.size - maxStored + 1
+        if (excess <= 0) return true
+        val removable = models.filter { (id, _) -> id !in keep }.sortedWith(compareBy({ it.second }, { it.first }))
+        for ((id, _) in removable) {
+            if (excess <= 0) break
+            File(dir, "$id.json").delete()
+            File(dir, "$id.tflite").delete()
+            Timber.i("External wake word %s removed to make room (at most %d stored)", id, maxStored)
+            excess--
+        }
+        return excess <= 0
     }
 
     private fun isStored(id: String) =
@@ -216,6 +241,9 @@ class ExternalWakeWordStore(
         /** As `MAX_MODEL_BYTES` of the adapter: microWakeWord models are 50–200 KB. */
         const val MAX_MODEL_BYTES = 1024 * 1024
         const val MAX_MANIFEST_BYTES = 64 * 1024
+
+        /** At most this many downloaded models are kept (WP5). */
+        const val MAX_STORED = 16
 
         /** As `WAKE_WORD_ID_RE` of the adapter; the id is a file name here. */
         val ID_RE = Regex("^[a-z0-9_]{1,64}$")

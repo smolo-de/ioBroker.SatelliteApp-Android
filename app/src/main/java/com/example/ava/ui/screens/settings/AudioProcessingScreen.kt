@@ -51,6 +51,8 @@ fun AudioProcessingScreen(
 ) { innerPadding ->
     val audioProcessingState by viewModel.audioProcessingState.collectAsStateWithLifecycle(null)
 
+    val sourceNames = audioSources.associate { it.key to stringResource(it.valueResource) }
+
     SettingsList(innerPadding) {
         val enabled = audioProcessingState != null
 
@@ -62,7 +64,7 @@ fun AudioProcessingScreen(
                 items = audioSources,
                 enabled = enabled,
                 key = { it.key },
-                value = { it?.value ?: "" },
+                value = { it?.let { item -> sourceNames[item.key] } ?: "" },
                 itemDescription = { it.descriptionResource?.let { id -> stringResource(id) } },
                 onConfirmRequest = {
                     if (it != null) {

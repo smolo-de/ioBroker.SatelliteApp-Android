@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.documentfile.provider.DocumentFile
 import com.example.ava.R
 import timber.log.Timber
@@ -86,7 +87,7 @@ fun <I, O> ActivityResultSetting(
                 IconButton(onClick = onClearRequest) {
                     Icon(
                         painter = painterResource(R.drawable.close_24px),
-                        contentDescription = "Clear"
+                        contentDescription = stringResource(R.string.label_clear)
                     )
                 }
             }

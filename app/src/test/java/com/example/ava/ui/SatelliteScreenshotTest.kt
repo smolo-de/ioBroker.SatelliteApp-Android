@@ -155,9 +155,9 @@ class SatelliteScreenshotTest {
         // the clock: gear and open lock (the lock is on but open), the assistant listening
         scene = Screen("clock", state(lockOn = true, phase = VoiceUiState.Phase.Listening))
         shot("clock")
-        // the clock in Russian, locked, assistant not connected
-        scene = Screen("clock_locked_ru", state(language = DisplayLanguage.RU, locked = true, phase = VoiceUiState.Phase.NotConnected))
-        shot("clock_locked_ru")
+        // the clock in English, locked, assistant not connected (WP5: Русский is not offered any more)
+        scene = Screen("clock_locked_en", state(language = DisplayLanguage.EN, locked = true, phase = VoiceUiState.Phase.NotConnected))
+        shot("clock_locked_en")
         // a touch on the locked clock opens the keypad, a key types a digit
         compose.onRoot().performTouchInput { click(center) }
         compose.onRoot().performTouchInput { click(center) }

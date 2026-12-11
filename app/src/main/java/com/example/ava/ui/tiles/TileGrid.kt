@@ -44,7 +44,17 @@ fun DisplayCore.tileActions(): TileActions = object : TileActions {
 val TILE_GAP: Dp = 6.dp
 
 /**
- * One tile page: a topological grid of 2 columns × 4 rows that stretches to [modifier]'s bounds in any orientation.
+ * Highest row of the grid relative to the cell width (WP5). The firmware's cell is 151 × 52.5 px; on a portrait
+ * phone the four rows would otherwise stretch every cell taller than wide. Capped, the grid sits in the middle.
+ */
+const val MAX_ROW_HEIGHT_PER_CELL_WIDTH = 0.75f
+
+/** The row height of a grid with cells [cellW] wide and [available] high: at most [MAX_ROW_HEIGHT_PER_CELL_WIDTH]. */
+fun rowHeight(cellW: Dp, available: Dp): Dp = minOf(available, cellW * MAX_ROW_HEIGHT_PER_CELL_WIDTH)
+
+/**
+ * One tile page: a topological grid of 2 columns × 4 rows that stretches to [modifier]'s bounds in any orientation,
+ * with the rows at most [MAX_ROW_HEIGHT_PER_CELL_WIDTH] of the cell width high (the grid then centred vertically).
  * Each tile covers its cells (TileSize) and sizes its content from its own bounds.
  */
 @Composable
@@ -52,13 +62,14 @@ fun TileGrid(tiles: List<Tile>, actions: TileActions, modifier: Modifier = Modif
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val cellW = (maxWidth - TILE_GAP * (GRID_COLS + 1)) / GRID_COLS
-        val cellH = (maxHeight - TILE_GAP * (GRID_ROWS + 1)) / GRID_ROWS
+        val cellH = rowHeight(cellW, (maxHeight - TILE_GAP * (GRID_ROWS + 1)) / GRID_ROWS)
+        val top = (maxHeight - cellH * GRID_ROWS - TILE_GAP * (GRID_ROWS + 1)) / 2
         val u = TileMetrics.unitFor(cellW, cellH)
         for (tile in tiles) {
             val w = cellW * tile.cols + TILE_GAP * (tile.cols - 1)
             val h = cellH * tile.rows + TILE_GAP * (tile.rows - 1)
             val x = TILE_GAP + (cellW + TILE_GAP) * tile.col
-            val y = TILE_GAP + (cellH + TILE_GAP) * tile.row
+            val y = top + TILE_GAP + (cellH + TILE_GAP) * tile.row
             // the content keeps together in the middle of a tile much taller than in the firmware
             val contentH = minOf(h, (TileMetrics.refHeight(tile.rows) * u * TileMetrics.STRETCH).dp)
             val metrics = remember(w, h, contentH, u, density) { TileMetrics(w, contentH, h, u, density) }

@@ -444,13 +444,15 @@ class EspHomeDeviceSessionsTest {
     @Test
     fun log_lines_follow_the_level_of_each_session() = runBlocking<Unit> {
         val logger = StubLogger()
-        startDevice(logger = logger)
+        val device = startDevice(logger = logger)
         val debug = connect("debug")
         val errors = connect("errors")
         debug.send(subscribeLogsRequest { this.level = LogLevel.LOG_LEVEL_DEBUG })
         errors.send(subscribeLogsRequest { this.level = LogLevel.LOG_LEVEL_ERROR })
         logger.level.await { it == LogLevel.LOG_LEVEL_DEBUG }
-        delay(100)
+        // WP5: both sessions must have their level before a line is emitted. Waiting for the logger level (the
+        // highest one, the debug session's) said nothing about the errors session, and a fixed delay is a race.
+        device.sessions.await { list -> list.count { it.logLevel != LogLevel.LOG_LEVEL_NONE } == 2 }
 
         logger.lines.emit(subscribeLogsResponse { level = LogLevel.LOG_LEVEL_INFO; message = ByteString.copyFromUtf8("info") })
         logger.lines.emit(subscribeLogsResponse { level = LogLevel.LOG_LEVEL_ERROR; message = ByteString.copyFromUtf8("error") })

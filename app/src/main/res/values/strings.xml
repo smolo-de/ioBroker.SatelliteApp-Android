@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">ioBroker Satellite</string>
+    <string name="app_name" translatable="false">ioBroker Satellite</string>
     <string name="label_start_service">Start</string>
     <string name="label_stop_service">Stop</string>
     <string name="label_ok">OK</string>
@@ -12,8 +12,8 @@
     <string name="label_advanced">Advanced</string>
     <string name="label_voice_satellite_name">Name</string>
     <string name="label_voice_satellite_port">Port</string>
-    <string name="label_voice_satellite_autostart">Autostart service</string>
-    <string name="description_voice_satellite_autostart">Whether to start the voice satellite service when the application starts</string>
+    <string name="label_voice_satellite_autostart">Start with the device</string>
+    <string name="description_voice_satellite_autostart">Start the satellite when the app opens and after the device has started</string>
     <string name="label_voice_satellite_first_wake_word">Wake word 1</string>
     <string name="label_voice_satellite_second_wake_word">Wake word 2</string>
     <string name="label_voice_satellite_wake_sound">Wake sound</string>
@@ -25,7 +25,7 @@
     <string name="label_custom_timer_sound">Custom timer sound</string>
     <string name="description_custom_timer_sound_location">Specify a different file to play</string>
     <string name="label_timer_sound_repeat">Repeat timer sound</string>
-    <string name="description_timer_sound_repeat">If enabled, repeat the sound until you say "stop"</string>
+    <string name="description_timer_sound_repeat">If enabled, repeat the sound until you say \"stop\"</string>
     <string name="label_voice_satellite_error_sound">Error sound</string>
     <string name="description_voice_satellite_error_sound">Play a sound when a voice assistant error occurs</string>
     <string name="label_custom_error_sound">Custom error sound</string>
@@ -71,4 +71,61 @@
     <string name="tasker_action_wake_satellite">Wake up satellite</string>
     <string name="tasker_action_stop_ringing">Stop ringing</string>
     <string name="tasker_action_error_not_running">Satellite service not running</string>
+
+    <!-- WP5: Ava's texts that were written into the code -->
+    <string name="label_service_disconnected">Service disconnected</string>
+    <string name="label_back">Back</string>
+    <string name="label_clear">Clear</string>
+    <string name="label_timer_icon">Timer</string>
+    <string name="audio_source_voice_recognition">Voice recognition</string>
+    <string name="audio_source_voice_communication">Voice communication</string>
+    <string name="audio_source_microphone">Microphone</string>
+    <string name="audio_source_camcorder">Camcorder</string>
+    <string name="audio_source_default">Default</string>
+    <string name="audio_source_unprocessed">Unprocessed</string>
+    <string name="notification_channel_service">Satellite service</string>
+
+    <!-- WP5: the settings of the satellite (docs/ARCHITECTURE.md §7.2) -->
+    <string name="label_language">Language</string>
+    <string name="description_language">Language of the app. System: German on a German device, English otherwise.</string>
+    <string name="language_system">System language</string>
+    <string name="label_display">Display</string>
+    <string name="label_day_brightness">Brightness</string>
+    <string name="description_day_brightness">Screen brightness by day. ioBroker can set it too.</string>
+    <string name="value_brightness_system">as the system</string>
+    <string name="label_night_mode">Night mode</string>
+    <string name="description_night_mode">While idle the screen uses the night brightness and the wake sound is off. A touch, the assistant or a timer lights it for a while.</string>
+    <string name="label_night_brightness">Night brightness</string>
+    <string name="description_night_brightness">Screen brightness while idle in night mode; 0 % = dark</string>
+    <string name="label_keep_screen_on">Keep screen on</string>
+    <string name="description_keep_screen_on">While the satellite screen is shown</string>
+    <string name="keep_screen_on_never">Never</string>
+    <string name="keep_screen_on_charging">While charging</string>
+    <string name="keep_screen_on_always">Always</string>
+    <string name="label_full_screen">Full screen</string>
+    <string name="description_full_screen">Hide the status and navigation bars on the satellite screen. Swipe from the edge to show them.</string>
+    <string name="label_voice">Voice &amp; microphone</string>
+    <string name="label_mic_gain">Microphone gain</string>
+    <string name="description_mic_gain">Amplifies the audio sent to the assistant. Raise it if the assistant does not hear you; the wake word is not affected.</string>
+    <string name="label_wake_word_sensitivity">Wake word sensitivity</string>
+    <string name="sensitivity_slightly">Slightly sensitive</string>
+    <string name="sensitivity_moderately">Moderately sensitive</string>
+    <string name="sensitivity_very">Very sensitive</string>
+    <string name="sensitivity_custom">Custom</string>
+    <string name="label_wake_word_threshold">Wake word threshold</string>
+    <string name="description_wake_word_threshold">Used with the sensitivity Custom: lower = more sensitive</string>
+    <string name="label_keep_recordings">Keep recordings</string>
+    <string name="description_keep_recordings">Keep the audio of the last 5 requests in the history on this device</string>
+    <string name="label_language_from_assistant">Take the display language from the assistant</string>
+    <string name="description_language_from_assistant">ioBroker.assistant sets the language of the app to its voice language. Restarts the satellite.</string>
+    <string name="label_overlay_ask">Show questions from satellite-display (overlay_ask, experimental)</string>
+    <string name="description_overlay_ask">The adapter cannot receive the answer yet. Restarts the satellite.</string>
+    <string name="label_start">Start</string>
+    <string name="description_autostart_overlay">To open by itself after the device has started, the app needs the permission \"Display over other apps\". Without it a notification offers the start.</string>
+    <string name="label_allow">Allow</string>
+    <string name="label_offer_home">Offer as home screen</string>
+    <string name="description_offer_home">For a wall tablet: Android then asks which home app to use. Choose ioBroker Satellite and \"Always\"; it is then shown after every start.</string>
+    <string name="notification_channel_autostart">Start</string>
+    <string name="notification_autostart_title">Start ioBroker Satellite</string>
+    <string name="notification_autostart_text">Tap to start the satellite.</string>
 </resources>

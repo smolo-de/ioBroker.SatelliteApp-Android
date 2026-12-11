@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.ava.ui.Home
+import com.example.ava.ui.Settings
 import com.example.ava.ui.screens.home.HomeScreen
 import com.example.ava.ui.services.ServiceViewModel
 import com.example.ava.ui.voice.VoiceOverlays
@@ -61,6 +62,7 @@ fun SatelliteRoute(navController: NavController, viewModel: ServiceViewModel = h
         current != null && micAllowed -> SatelliteScreen(
             current,
             onOpenApp = { navController.navigate(Home) },
+            onSettings = { navController.navigate(Settings) },
             voiceOverlays = { VoiceOverlays(current) },
         )
         grace && micAllowed -> Box(Modifier.fillMaxSize().background(Color.Black))

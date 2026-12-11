@@ -273,7 +273,7 @@ Object ids the adapters look for by name – these must match exactly:
 | object_id | Kind | Meaning |
 |---|---|---|
 | `confirm_answer` | event, types `yes`/`no` | a touch on Ja/Nein; assistant takes it as the spoken answer |
-| `display_language` | select `Deutsch`/`English`/`Русский` | assistant sets it to the voice language on connect |
+| `display_language` | select `Deutsch`/`English` | assistant sets it to the voice language on connect. Announced only while the setting "take the display language from the assistant" is on (§1) |
 | `media_title` | text | title for the now-playing bar |
 | media player | media_player | replies, announcements, music URL (Ava's entity; check announced formats vs. `replyFormat.ts`) |
 
@@ -281,6 +281,28 @@ The remaining controls mirror what makes sense on Android from `base/core.yaml`/
 under `assistant.0.satellites.<room>.controls.*`): microphone mute, wake sound, night mode, display brightness day /
 night, microphone gain, wake word sensitivity, timer ringing (switch, so a ring can be stopped remotely), next
 timer (sensor), restart (button: restarts the satellite service). No LED ring, no firmware update entity.
+
+**As built (WP4b).** Keys are fixed; never reuse or renumber one.
+
+| Key | object_id | Kind | Notes |
+|---|---|---|---|
+| 0 | media player | media_player | Ava's |
+| 1 | `microphone_mute` | switch | Ava's switch, renamed to the firmware id (was `mute_microphone`) |
+| 2 | `wake_sound` | switch | Ava's switch, renamed to the firmware id (was `enable_wake_sound`) |
+| 3 | `repeat_timer_sound` | switch | Ava's |
+| 20 | `confirm_answer` | event | |
+| 21 | `media_title` | text | |
+| 22 | `night_mode` | switch | idle screen at the night brightness, no wake sound; a touch, the assistant or a ringing timer lights it for 10 s |
+| 23 | `display_brightness` | number 5–100 % | the day brightness; goes through the `display_brightness` action |
+| 24 | `display_night_brightness` | number 0–100 % | default 0 = dark |
+| 25 | `mic_gain` | number 0–30 dB | **digital** gain on the audio streamed to the adapter and kept in the history; the wake word detector gets the unchanged signal. Not the firmware's hardware gain (`mic_gain__es7210_`) |
+| 26 | `wake_word_sensitivity` | select | `Slightly sensitive` / `Moderately sensitive` / `Very sensitive` / `Custom`; cutoff lowered by 0 / 40 / 75 of 255, floor 64, as the firmware |
+| 27 | `wake_word_threshold` | number 0.5–0.99 | the cutoff under `Custom` |
+| 28 | `timer_ringing` | switch | on while a timer rings; off stops it; writing on is ignored |
+| 29 | `next_timer` | sensor, s | -1 = none |
+| 30 | `next_timer_name` | text sensor | `-` = none |
+| 31 | `restart` | button | restarts the satellite service |
+| 32 | `display_language` | select | see above |
 
 ## 7. Device UI (WP3 shell, WP4 voice)
 
@@ -323,10 +345,38 @@ System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4       
 - **Ava's home screen:** the same ring goes in the middle; the service start/stop control becomes a small button
   at the right.
 
+### 7.2 App settings, language, autostart (WP5)
+
+- **One settings screen:** Ava's `SettingsScreen` (gear → "App settings"), built from Ava's setting components,
+  gets the satellite groups. Every stored value has exactly one store (`DisplaySettingsStore`,
+  `VoiceTuningSettingsStore`, Ava's stores); the entities of §6.5 and the screen write the same stores.
+- **Language:** `DisplaySettings.language` (null = system) is the single source. Resolution: the explicit choice,
+  otherwise German system → Deutsch, every other system language → English. It drives both string systems:
+  the Kotlin tables (`SatelliteStrings`, `VoiceStrings`) and Ava's Android resources (`values/` English,
+  `values-de/` German), the latter through a locale override of the activity and service context. A change applies
+  at once (the activity is recreated). Picker: System / Deutsch / English.
+- **Display:** day brightness, night mode, night brightness, keep screen on (never / while charging / always;
+  default while charging), full screen (hide the system bars; default off).
+- **Voice:** microphone gain, wake word sensitivity and threshold, keep recordings (history),
+  "take the display language from the assistant" (restarts the satellite), experimental `overlay_ask`.
+- **Start:** "start with the device" (default off). A microphone foreground service may not be started from the
+  background on Android 14+, so the boot receiver opens the activity where the system allows it (the app holds
+  "display over other apps", or it is the home app) and otherwise posts a notification that starts it with one
+  tap. "Offer as home screen" enables a launcher alias (`HOME`/`DEFAULT`, disabled by default) for wall tablets:
+  as the home app it is in the foreground after every boot. Opening the app with autostart on starts the
+  satellite service.
+- **Device name:** on a fresh install the friendly name defaults to the device's own name
+  (`Settings.Global` `device_name`, else the model), not "Android Voice Assistant".
+
 ## 8. Wake words (WP4)
 
 - Bundle `iobroker`, `hey_bro`, `alisa` (`esphome-va/wakewords`, MIT) next to Ava's models; default active
-  wake word: `iobroker`. Up to two active, as now.
+  wake word: `iobroker`. Up to two active, as now. The default applies to a fresh install only (no microphone
+  settings file yet, `microphoneDefaults`); an install that already chose a wake word keeps it.
+- A failed download keeps the **whole** previous selection (all or nothing). Downloaded models stay in
+  `filesDir/external_wake_words` and are listed without an offer after a restart. The id is a file name and must
+  match `^[a-z0-9_]{1,64}$`; manifest ≤ 64 KiB, model ≤ 1 MiB, size and SHA-256 of the offer are checked.
+  Any client on the LAN can offer a URL (the API is not encrypted, §1), so the store is capped (WP5).
 - External wake words: remember the offer of `VoiceAssistantConfigurationRequest.external_wake_words`, list them in
   the response, download manifest and model on activation (size and hash checked, stored in app files), keep the
   previous selection when a download or a model fails. Semantics as the ESPHome firmware; the serving side is

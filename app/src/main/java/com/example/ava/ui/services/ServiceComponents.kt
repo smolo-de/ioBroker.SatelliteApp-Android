@@ -49,7 +49,7 @@ fun StartStopVoiceSatellite(viewModel: ServiceViewModel = hiltViewModel()) {
         ) {
             if (currentService == null) {
                 StatusText(
-                    text = "Service disconnected",
+                    text = stringResource(R.string.label_service_disconnected),
                     color = MaterialTheme.colorScheme.error
                 )
             } else {

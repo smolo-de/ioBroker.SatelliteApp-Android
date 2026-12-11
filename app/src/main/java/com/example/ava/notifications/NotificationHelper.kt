@@ -10,11 +10,12 @@ import android.graphics.Color
 import androidx.core.app.NotificationCompat
 import com.example.ava.MainActivity
 import com.example.ava.R
+import com.example.ava.language.localized
 
 private const val VOICE_SATELLITE_SERVICE_CHANNEL_ID = "VoiceSatelliteService"
 
 fun createVoiceSatelliteServiceNotificationChannel(context: Context) {
-    val channelName = "Voice Satellite Background Service"
+    val channelName = context.localized().getString(R.string.notification_channel_service)
     val chan = NotificationChannel(
         VOICE_SATELLITE_SERVICE_CHANNEL_ID,
         channelName,

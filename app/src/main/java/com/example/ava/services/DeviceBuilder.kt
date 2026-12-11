@@ -52,6 +52,8 @@ class DeviceBuilder @Inject constructor(
     private val externalWakeWords = ExternalWakeWordStore(
         dir = File(context.filesDir, ExternalWakeWordStore.DIR_NAME),
         checkModel = ::checkMicroWakeWordModel,
+        // WP5: the store is capped; the active wake words are never removed to make room
+        active = { microphoneSettingsStore.activeWakeWords.get().toSet() },
     )
 
     /** [extraEntities]: entity instances of the device UI (WP4), appended to Ava's. */

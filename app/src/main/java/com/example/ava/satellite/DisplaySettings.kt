@@ -29,8 +29,38 @@ enum class DisplayLanguage(val code: String, val label: String) {
 
         fun ofCode(code: String?): DisplayLanguage? = entries.firstOrNull { it.code == code }
 
-        /** German and Russian systems get their language, every other one English. */
-        fun fromLocale(locale: Locale = Locale.getDefault()): DisplayLanguage = ofCode(locale.language) ?: EN
+        /** The languages the user can choose (docs/ARCHITECTURE.md §1); Русский is not offered for now. */
+        val OFFERED = listOf(DE, EN)
+
+        /** The language of a system in [locale]: German → Deutsch, every other language → English. */
+        fun fromLocale(locale: Locale = Locale.getDefault()): DisplayLanguage =
+            if (locale.language == DE.code) DE else EN
+
+        /**
+         * The language of the UI (docs/ARCHITECTURE.md §7.2): the explicit choice [code] if it is an offered one,
+         * otherwise the language of the system ([fromLocale]). A stored code that is not offered (an earlier
+         * "ru") counts as "System".
+         */
+        fun resolve(code: String?, system: Locale = Locale.getDefault()): DisplayLanguage =
+            ofCode(code)?.takeIf { it in OFFERED } ?: fromLocale(system)
+    }
+}
+
+/** When the screen is kept on while the satellite screen is shown. [code] is stored. */
+enum class KeepScreenOn(val code: String) {
+    NEVER("never"),
+    CHARGING("charging"),
+    ALWAYS("always");
+
+    /** Whether the screen stays on now, with the device [charging] or not. */
+    fun keepOn(charging: Boolean): Boolean = when (this) {
+        NEVER -> false
+        CHARGING -> charging
+        ALWAYS -> true
+    }
+
+    companion object {
+        fun ofCode(code: String?): KeepScreenOn = entries.firstOrNull { it.code == code } ?: CHARGING
     }
 }
 
@@ -49,6 +79,8 @@ enum class DisplayLanguage(val code: String, val label: String) {
  * @property nightBrightness the firmware's `display_night_brightness`, 0..100 %, 0 = dark
  * @property languageFromAssistant announce the `display_language` select, so ioBroker.assistant sets the display
  *   language to its voice language on connect (docs/ARCHITECTURE.md §1); read when the satellite starts
+ * @property keepScreenOn a [KeepScreenOn] code: keep the screen on while the satellite screen is shown (WP5)
+ * @property fullScreen hide the system bars while the satellite screen is shown (WP5)
  */
 @Serializable
 data class DisplaySettings(
@@ -59,15 +91,23 @@ data class DisplaySettings(
     val nightMode: Boolean = false,
     val nightBrightness: Int = 0,
     val languageFromAssistant: Boolean = false,
+    val keepScreenOn: String = "charging",
+    val fullScreen: Boolean = false,
 ) {
-    val displayLanguage: DisplayLanguage get() = DisplayLanguage.ofCode(language) ?: DisplayLanguage.fromLocale()
+    /** The resolved UI language (see [DisplayLanguage.resolve]). */
+    val displayLanguage: DisplayLanguage get() = DisplayLanguage.resolve(language)
+
+    val keepScreenOnMode: KeepScreenOn get() = KeepScreenOn.ofCode(keepScreenOn)
 
     /** The brightness while nothing happens at night, null = night mode off (see [screenLight]). */
     val nightLevel: Int? get() = if (nightMode) nightBrightness else null
 }
 
 interface DisplaySettingsStore : SettingsStore<DisplaySettings> {
-    /** The display language; null = from the system locale. WP4 binds the `display_language` entity to it. */
+    /**
+     * The explicit display language; null = the system's (see [DisplayLanguage.resolve]). The settings screen and
+     * the `display_language` entity write it; the UI follows it at once (`AppLanguage`).
+     */
     val language: SettingState<DisplayLanguage?>
         get() = setting(get = { DisplayLanguage.ofCode(language) }, set = { copy(language = it?.code) })
 
@@ -93,6 +133,14 @@ interface DisplaySettingsStore : SettingsStore<DisplaySettings> {
     /** "Take the display language from the assistant" (see [DisplaySettings.languageFromAssistant]). */
     val languageFromAssistant: SettingState<Boolean>
         get() = setting(get = { languageFromAssistant }, set = { copy(languageFromAssistant = it) })
+
+    /** Keep the screen on (see [DisplaySettings.keepScreenOn]). */
+    val keepScreenOn: SettingState<KeepScreenOn>
+        get() = setting(get = { keepScreenOnMode }, set = { copy(keepScreenOn = it.code) })
+
+    /** Hide the system bars (see [DisplaySettings.fullScreen]). */
+    val fullScreen: SettingState<Boolean>
+        get() = setting(get = { fullScreen }, set = { copy(fullScreen = it) })
 }
 
 @Suppress("unused")

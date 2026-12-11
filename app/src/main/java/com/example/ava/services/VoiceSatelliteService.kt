@@ -1,6 +1,7 @@
 package com.example.ava.services
 
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.os.Binder
 import android.os.IBinder
@@ -11,9 +12,12 @@ import com.example.ava.esphome.EspHomeDevice
 import com.example.ava.esphome.Stopped
 import com.example.ava.esphome.android.appVersionName
 import com.example.ava.esphome.nodeName
+import com.example.ava.language.AppLanguage
+import com.example.ava.language.localized
 import com.example.ava.notifications.createVoiceSatelliteServiceNotification
 import com.example.ava.notifications.createVoiceSatelliteServiceNotificationChannel
 import com.example.ava.satellite.Satellite
+import com.example.ava.satellite.DisplaySettingsStore
 import com.example.ava.satellite.SatelliteBuilder
 import com.example.ava.satellite.SatelliteState
 import com.example.ava.nsd.NsdRegistration
@@ -28,6 +32,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -48,6 +53,10 @@ class VoiceSatelliteService() : LifecycleService() {
 
     @Inject
     lateinit var satelliteBuilder: SatelliteBuilder
+
+    /** WP5: the notification texts follow the UI language setting. */
+    @Inject
+    lateinit var displaySettingsStore: DisplaySettingsStore
 
     private val wifiWakeLock = WifiWakeLock()
     private var voiceSatelliteNsd = AtomicReference<NsdRegistration?>(null)
@@ -90,6 +99,11 @@ class VoiceSatelliteService() : LifecycleService() {
         }
     }
 
+    // WP5: the resources of the service in the chosen UI language (docs/ARCHITECTURE.md §7.2)
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         wifiWakeLock.create(applicationContext, TAG)
@@ -116,7 +130,7 @@ class VoiceSatelliteService() : LifecycleService() {
                     2,
                     createVoiceSatelliteServiceNotification(
                         this@VoiceSatelliteService,
-                        Stopped.translate(resources)
+                        Stopped.translate(localized().resources)
                     )
                 )
                 satelliteSettingsStore.ensureMacAddressIsSet()
@@ -146,12 +160,14 @@ class VoiceSatelliteService() : LifecycleService() {
         .flatMapLatest {
             it?.voiceAssistant?.state ?: emptyFlow()
         }
+        // WP5: also when the UI language changes (the context is localized afresh)
+        .combine(displaySettingsStore.getFlow { language }) { state, _ -> state }
         .onEach {
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(
                 2,
                 createVoiceSatelliteServiceNotification(
                     this,
-                    it.translate(resources)
+                    it.translate(localized().resources)
                 )
             )
         }

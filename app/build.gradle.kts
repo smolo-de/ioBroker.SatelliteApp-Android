@@ -19,7 +19,7 @@ android {
         versionCode = if (project.ext.has("versionCode"))
             project.ext.get("versionCode").toString().toInt() else 1
         versionName = if (project.ext.has("versionName"))
-            project.ext.get("versionName").toString() else "0.0.0"
+            project.ext.get("versionName").toString() else "0.1.0"
         base.archivesName = "ioBrokerSatellite-$versionName"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

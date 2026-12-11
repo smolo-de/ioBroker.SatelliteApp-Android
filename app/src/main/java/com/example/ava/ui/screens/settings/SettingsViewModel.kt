@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ava.R
+import com.example.ava.language.localized
 import com.example.ava.settings.MicrophoneSettingsStore
 import com.example.ava.settings.PlayerSettingsStore
 import com.example.ava.settings.VoiceSatelliteSettingsStore
@@ -15,12 +16,14 @@ import com.example.ava.settings.availableWakeWords
 import com.example.ava.settings.defaultErrorSound
 import com.example.ava.settings.defaultTimerFinishedSound
 import com.example.ava.settings.defaultWakeSound
+import com.example.ava.wakewords.external.ExternalWakeWordStore
 import com.example.ava.wakewords.models.WakeWordWithId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import java.io.File
 import javax.inject.Inject
 
 @Immutable
@@ -40,8 +43,12 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
     val satelliteSettingsState = satelliteSettingsStore.getFlow()
 
+    /** WP5: the wake words downloaded from the adapter (`ExternalWakeWordStore`), listed after the bundled ones. */
+    private val externalWakeWords = ExternalWakeWordStore(File(context.filesDir, ExternalWakeWordStore.DIR_NAME))
+
     val microphoneSettingsState = microphoneSettingsStore.getFlow().map { settings ->
-        val wakeWords = settings.availableWakeWords(context)
+        val bundled = settings.availableWakeWords(context)
+        val wakeWords = bundled + externalWakeWords.stored().filter { d -> bundled.none { it.id == d.id } }
         MicrophoneState(
             wakeWord = wakeWords.firstOrNull { wakeWord ->
                 wakeWord.id == settings.wakeWord
@@ -174,12 +181,12 @@ class SettingsViewModel @Inject constructor(
 
     fun validateName(name: String): String? =
         if (name.isBlank())
-            context.getString(R.string.validation_voice_satellite_name_empty)
+            context.localized().getString(R.string.validation_voice_satellite_name_empty)
         else null
 
 
     fun validatePort(port: Int?): String? =
         if (port == null || port < 1 || port > 65535)
-            context.getString(R.string.validation_voice_satellite_port_invalid)
+            context.localized().getString(R.string.validation_voice_satellite_port_invalid)
         else null
 }

@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -155,17 +157,40 @@ private fun BoxScope.BottomValue(tile: Tile, m: TileMetrics, x: Int, bottom: Int
 @Composable
 private fun BoxScope.ValueTile(tile: Tile, m: TileMetrics, l: TileLayout) {
     when (tile.size) {
-        TileSize.S -> OneLine(tile, m, l) { ValueText(tile.valueText, m.medium, tile.valueColor) }
-        TileSize.W -> {
-            SideIcon(l, m)
-            Name(tile, m, l)
-            BottomValue(tile, m, l.x, 4, large = false)
+        // WP5: name and value on one line only when the name fits there; else as the wide tile, in two lines
+        TileSize.S -> if (oneLineFits(tile, m, l)) {
+            OneLine(tile, m, l) { ValueText(tile.valueText, m.medium, tile.valueColor) }
+        } else {
+            TwoLines(tile, m, l)
         }
+        TileSize.W -> TwoLines(tile, m, l)
         else -> {
             Name(tile, m, l)
             BottomValue(tile, m, 9, 8, large = true)
         }
     }
+}
+
+/** The name above, the value below (wide value tile, small one whose name does not fit beside its value). */
+@Composable
+private fun BoxScope.TwoLines(tile: Tile, m: TileMetrics, l: TileLayout) {
+    SideIcon(l, m)
+    Name(tile, m, l)
+    BottomValue(tile, m, l.x, 4, large = false)
+}
+
+/** Whether name and value of a small value tile fit beside each other in [OneLine] without cutting the name. */
+@Composable
+private fun oneLineFits(tile: Tile, m: TileMetrics, l: TileLayout): Boolean {
+    if (!l.nameShown || tile.label.isEmpty()) return true
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val label = measurer.measure(tile.label, TextStyle(fontSize = m.label), maxLines = 1, softWrap = false)
+    val value = measurer.measure(
+        tile.valueText, TextStyle(fontSize = m.medium, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false,
+    )
+    val room = with(density) { (m.w - m.px(l.x) - m.px(9) - m.px(6)).toPx() }
+    return label.size.width + value.size.width <= room
 }
 
 /** Name and value on the first line (small bar and chart). */

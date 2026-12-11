@@ -234,9 +234,10 @@ class SatelliteGlueTest {
         assertEquals("1d 02:03", formatUptime(((26 * 60 + 3) * 60 + 7) * 1000L))
         assertEquals("0d 00:00", formatUptime(-5))
         assertEquals(DisplayLanguage.DE, DisplayLanguage.fromLocale(Locale.GERMANY))
-        assertEquals(DisplayLanguage.RU, DisplayLanguage.fromLocale(Locale("ru", "RU")))
+        // WP5: Русский is not offered (docs/ARCHITECTURE.md §1): a Russian system and a stored "ru" get the rule
+        assertEquals(DisplayLanguage.EN, DisplayLanguage.fromLocale(Locale("ru", "RU")))
         assertEquals(DisplayLanguage.EN, DisplayLanguage.fromLocale(Locale.FRANCE))
-        assertEquals(DisplayLanguage.RU, DisplaySettings(language = "ru").displayLanguage)
+        assertEquals(DisplayLanguage.resolve(null), DisplaySettings(language = "ru").displayLanguage)
         val day = LocalDate.of(2026, 12, 10)
         for (l in DisplayLanguage.entries) assertTrue(SatelliteStrings.of(l).date(day, l).contains("10"), l.name)
     }

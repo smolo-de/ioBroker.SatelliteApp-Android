@@ -35,6 +35,8 @@ data class SatelliteInfo(
  * @property restart stops and starts the satellite service (the "restart" of the system page)
  * @property voiceControls the talk ring, Abbrechen, Ja / Nein, the ringing screen, the now-playing bar (WP4)
  * @property history the last requests (§7.1); null = none kept
+ * @property setDayBrightness sets the day brightness as the `display_brightness` entity does (WP5: the settings
+ *   screen, so the running screen follows); null = write the setting only
  */
 class SatelliteState(
     val display: DisplayCore,
@@ -47,6 +49,7 @@ class SatelliteState(
     val restart: () -> Unit,
     val voiceControls: VoiceControls = VoiceControls.None,
     val history: VoiceHistoryStore? = null,
+    val setDayBrightness: (suspend (Int) -> Unit)? = null,
 )
 
 /** The IPv4 addresses of the device (Wi-Fi, Ethernet), site-local first; empty when there is no network. */

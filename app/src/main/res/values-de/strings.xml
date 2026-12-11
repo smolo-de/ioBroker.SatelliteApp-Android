@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German texts of the app (WP5, docs/ARCHITECTURE.md §1). Every string of values/strings.xml except app_name. -->
+<resources>
+    <string name="label_start_service">Start</string>
+    <string name="label_stop_service">Stopp</string>
+    <string name="label_ok">OK</string>
+    <string name="label_save">Speichern</string>
+    <string name="label_cancel">Abbrechen</string>
+    <string name="label_disabled">Aus</string>
+    <string name="label_settings">Einstellungen</string>
+    <string name="label_help">Hilfe</string>
+    <string name="label_sounds">Töne</string>
+    <string name="label_advanced">Erweitert</string>
+    <string name="label_voice_satellite_name">Name</string>
+    <string name="label_voice_satellite_port">Port</string>
+    <string name="label_voice_satellite_autostart">Mit dem Gerät starten</string>
+    <string name="description_voice_satellite_autostart">Den Satelliten starten, wenn die App geöffnet wird und nachdem das Gerät gestartet ist</string>
+    <string name="label_voice_satellite_first_wake_word">Aktivierungswort 1</string>
+    <string name="label_voice_satellite_second_wake_word">Aktivierungswort 2</string>
+    <string name="label_voice_satellite_wake_sound">Aktivierungston</string>
+    <string name="description_voice_satellite_wake_sound">Einen Ton spielen, wenn das Aktivierungswort erkannt wurde</string>
+    <string name="label_custom_wake_sound">Eigener Aktivierungston</string>
+    <string name="description_custom_wake_sound_location">Eine andere Tondatei für die Aktivierung wählen</string>
+    <string name="label_custom_wake_words">Eigene Aktivierungswörter</string>
+    <string name="description_custom_wake_word_location">Den Ordner mit eigenen Aktivierungswort-Modellen wählen</string>
+    <string name="label_custom_timer_sound">Eigener Timer-Ton</string>
+    <string name="description_custom_timer_sound_location">Eine andere Tondatei wählen</string>
+    <string name="label_timer_sound_repeat">Timer-Ton wiederholen</string>
+    <string name="description_timer_sound_repeat">Wenn an, klingt der Ton, bis du „Stopp“ sagst</string>
+    <string name="label_voice_satellite_error_sound">Fehlerton</string>
+    <string name="description_voice_satellite_error_sound">Einen Ton spielen, wenn beim Sprachassistenten ein Fehler auftritt</string>
+    <string name="label_custom_error_sound">Eigener Fehlerton</string>
+    <string name="description_custom_error_sound_location">Eine andere Tondatei für Fehler des Sprachassistenten wählen</string>
+    <string name="label_trust_all_ssl_certs">Allen SSL-Zertifikaten vertrauen</string>
+    <string name="description_trust_all_ssl_certs">Verbindungen mit nicht vertrauenswürdigen, selbst signierten Zertifikaten erlauben</string>
+
+    <string name="label_audio_processing">Audioverarbeitung</string>
+    <string name="description_audio_processing">Erweiterte Einstellungen der Mikrofon-Audioverarbeitung</string>
+    <string name="label_audio_source">Audioquelle</string>
+    <string name="description_audio_source">Die Audioquelle bestimmt das Mikrofon und die aktiven Audioeffekte</string>
+    <string name="label_communication_mode">Kommunikationsmodus</string>
+    <string name="description_communication_mode">Den Audiomodus für Sprachgespräche einschalten. Auf manchen Geräten nötig, damit die Audioquelle „Sprachkommunikation“ Echo und Störgeräusche besser unterdrückt; kann aber Audioausgabe und Lautstärke verändern.</string>
+    <string name="label_speakerphone">Lautsprecher</string>
+    <string name="description_speakerphone">Den Freisprech-Lautsprecher einschalten (falls vorhanden). Auf manchen Geräten nötig, damit es im Kommunikationsmodus laut genug ist.</string>
+    <string name="description_audio_source_voice_recognition">(Standard) Für Spracherkennung abgestimmt</string>
+    <string name="description_audio_source_voice_communication">Für Sprachgespräche abgestimmt; kann in lauter Umgebung besser sein, braucht aber eventuell den Kommunikationsmodus</string>
+    <string name="description_audio_source_microphone">Mikrofon für allgemeine Zwecke</string>
+    <string name="description_audio_source_camcorder">Für Videoaufnahmen abgestimmt, in Richtung der Kamera, falls vorhanden</string>
+    <string name="description_audio_source_default">Standard-Audioquelle</string>
+    <string name="description_audio_source_unprocessed">Unbearbeiteter Ton, falls vorhanden, sonst wie Standard</string>
+
+    <string name="validation_voice_satellite_name_empty">Der Name darf nicht leer sein</string>
+    <string name="validation_voice_satellite_port_invalid">Der Port muss zwischen 1 und 65535 liegen</string>
+    <string name="satellite_state_stopped">Gestoppt</string>
+    <string name="satellite_state_disconnected">Nicht verbunden</string>
+    <string name="satellite_state_idle">Bereit</string>
+    <string name="satellite_state_listening">Hört zu</string>
+    <string name="satellite_state_processing">Verarbeitet</string>
+    <string name="satellite_state_responding">Antwortet</string>
+    <string name="satellite_state_server_error">Serverfehler: %1$s</string>
+
+    <string name="tasker_condition_ava_activity">Ava-Aktivität</string>
+    <string name="tasker_condition_description">Die Bedingung ist erfüllt, wenn einer der eingeschalteten Filter zutrifft</string>
+    <string name="tasker_filter_conversing">Im Gespräch</string>
+    <string name="tasker_filter_conversing_description">Hört einem Sprachbefehl zu oder antwortet darauf</string>
+    <string name="tasker_filter_timer_ringing">Timer klingelt</string>
+    <string name="tasker_filter_timer_ringing_description">Ein Sprach-Timer klingelt</string>
+    <string name="tasker_filter_timer_running">Timer läuft</string>
+    <string name="tasker_filter_timer_running_description">Mindestens ein Timer zählt herunter</string>
+    <string name="tasker_filter_timer_paused">Timer pausiert</string>
+    <string name="tasker_filter_timer_paused_description">Mindestens ein pausierter Timer ist übrig</string>
+    <string name="tasker_action_wake_satellite">Satellit aufwecken</string>
+    <string name="tasker_action_stop_ringing">Klingeln stoppen</string>
+    <string name="tasker_action_error_not_running">Der Satellitendienst läuft nicht</string>
+
+    <!-- WP5: Ava's texts that were written into the code -->
+    <string name="label_service_disconnected">Dienst nicht verbunden</string>
+    <string name="label_back">Zurück</string>
+    <string name="label_clear">Entfernen</string>
+    <string name="label_timer_icon">Timer</string>
+    <string name="audio_source_voice_recognition">Spracherkennung</string>
+    <string name="audio_source_voice_communication">Sprachkommunikation</string>
+    <string name="audio_source_microphone">Mikrofon</string>
+    <string name="audio_source_camcorder">Camcorder</string>
+    <string name="audio_source_default">Standard</string>
+    <string name="audio_source_unprocessed">Unbearbeitet</string>
+    <string name="notification_channel_service">Satellitendienst</string>
+
+    <!-- WP5: the settings of the satellite (docs/ARCHITECTURE.md §7.2) -->
+    <string name="label_language">Sprache</string>
+    <string name="description_language">Sprache der App. System: Deutsch auf einem deutschen Gerät, sonst Englisch.</string>
+    <string name="language_system">Systemsprache</string>
+    <string name="label_display">Anzeige</string>
+    <string name="label_day_brightness">Helligkeit</string>
+    <string name="description_day_brightness">Bildschirmhelligkeit am Tag. ioBroker kann sie auch einstellen.</string>
+    <string name="value_brightness_system">wie das System</string>
+    <string name="label_night_mode">Nachtmodus</string>
+    <string name="description_night_mode">Im Ruhezustand gilt die Nachthelligkeit und der Aktivierungston ist aus. Eine Berührung, der Assistent oder ein Timer macht den Bildschirm für eine Weile hell.</string>
+    <string name="label_night_brightness">Nachthelligkeit</string>
+    <string name="description_night_brightness">Bildschirmhelligkeit im Ruhezustand im Nachtmodus; 0 % = dunkel</string>
+    <string name="label_keep_screen_on">Bildschirm anlassen</string>
+    <string name="description_keep_screen_on">Solange der Satellitenbildschirm angezeigt wird</string>
+    <string name="keep_screen_on_never">Nie</string>
+    <string name="keep_screen_on_charging">Beim Laden</string>
+    <string name="keep_screen_on_always">Immer</string>
+    <string name="label_full_screen">Vollbild</string>
+    <string name="description_full_screen">Status- und Navigationsleiste auf dem Satellitenbildschirm ausblenden. Wischen vom Rand zeigt sie.</string>
+    <string name="label_voice">Sprache &amp; Mikrofon</string>
+    <string name="label_mic_gain">Mikrofonverstärkung</string>
+    <string name="description_mic_gain">Verstärkt den Ton, der an den Assistenten geht. Erhöhen, wenn der Assistent dich nicht hört; das Aktivierungswort bleibt unberührt.</string>
+    <string name="label_wake_word_sensitivity">Empfindlichkeit des Aktivierungsworts</string>
+    <string name="sensitivity_slightly">Wenig empfindlich</string>
+    <string name="sensitivity_moderately">Mittel empfindlich</string>
+    <string name="sensitivity_very">Sehr empfindlich</string>
+    <string name="sensitivity_custom">Eigener Schwellwert</string>
+    <string name="label_wake_word_threshold">Schwellwert des Aktivierungsworts</string>
+    <string name="description_wake_word_threshold">Gilt bei der Empfindlichkeit „Eigener Schwellwert“: niedriger = empfindlicher</string>
+    <string name="label_keep_recordings">Aufnahmen behalten</string>
+    <string name="description_keep_recordings">Den Ton der letzten 5 Anfragen im Verlauf auf diesem Gerät behalten</string>
+    <string name="label_language_from_assistant">Anzeigesprache vom Assistenten übernehmen</string>
+    <string name="description_language_from_assistant">ioBroker.assistant stellt die Sprache der App auf seine Sprachausgabe. Startet den Satelliten neu.</string>
+    <string name="label_overlay_ask">Rückfragen von satellite-display anzeigen (overlay_ask, experimentell)</string>
+    <string name="description_overlay_ask">Der Adapter kann die Antwort noch nicht empfangen. Startet den Satelliten neu.</string>
+    <string name="label_start">Start</string>
+    <string name="description_autostart_overlay">Damit sich die App nach dem Gerätestart selbst öffnet, braucht sie die Berechtigung „Über anderen Apps einblenden“. Ohne sie bietet eine Benachrichtigung den Start an.</string>
+    <string name="label_allow">Erlauben</string>
+    <string name="label_offer_home">Als Startbildschirm anbieten</string>
+    <string name="description_offer_home">Für ein Wandtablet: Android fragt dann, welche Startbildschirm-App gelten soll. ioBroker Satellite und „Immer“ wählen; dann erscheint sie nach jedem Start.</string>
+    <string name="notification_channel_autostart">Start</string>
+    <string name="notification_autostart_title">ioBroker Satellite starten</string>
+    <string name="notification_autostart_text">Tippen, um den Satelliten zu starten.</string>
+</resources>

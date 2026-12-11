@@ -14,39 +14,40 @@ import javax.inject.Inject
 
 data class SelectItem(
     val key: Int,
-    val value: String,
+    /** WP5: the name as a string resource (translated). */
+    @StringRes val valueResource: Int,
     @StringRes val descriptionResource: Int? = null
 )
 
 val audioSources = listOf(
     SelectItem(
         key = MediaRecorder.AudioSource.VOICE_RECOGNITION,
-        value = "Voice Recognition",
+        valueResource = R.string.audio_source_voice_recognition,
         descriptionResource = R.string.description_audio_source_voice_recognition
     ),
     SelectItem(
         key = MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-        value = "Voice Communication",
+        valueResource = R.string.audio_source_voice_communication,
         descriptionResource = R.string.description_audio_source_voice_communication
     ),
     SelectItem(
         key = MediaRecorder.AudioSource.MIC,
-        value = "Mic",
+        valueResource = R.string.audio_source_microphone,
         descriptionResource = R.string.description_audio_source_microphone
     ),
     SelectItem(
         key = MediaRecorder.AudioSource.CAMCORDER,
-        value = "Camcorder",
+        valueResource = R.string.audio_source_camcorder,
         descriptionResource = R.string.description_audio_source_camcorder
     ),
     SelectItem(
         key = MediaRecorder.AudioSource.DEFAULT,
-        value = "Default",
+        valueResource = R.string.audio_source_default,
         descriptionResource = R.string.description_audio_source_default
     ),
     SelectItem(
         key = MediaRecorder.AudioSource.UNPROCESSED,
-        value = "Unprocessed",
+        valueResource = R.string.audio_source_unprocessed,
         descriptionResource = R.string.description_audio_source_unprocessed
     ),
 )
