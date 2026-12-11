@@ -49,12 +49,15 @@ enum class WakeWordSensitivity(val label: String, val offset: Int) {
  *   [GainVoiceInput]); the wake word hears the microphone unchanged
  * @property wakeWordSensitivity a [WakeWordSensitivity] label
  * @property wakeWordThreshold the cutoff for every wake word while the sensitivity is [WakeWordSensitivity.CUSTOM]
+ * @property listenForWakeWord WP7 "Listen for the wake word": off = the microphone runs only while the assistant is
+ *   active (see [OnDemandVoiceInput], docs/ARCHITECTURE.md §7.3); applies at once
  */
 @Serializable
 data class VoiceTuningSettings(
     val micGainDb: Float = 0f,
     val wakeWordSensitivity: String = "Slightly sensitive",
     val wakeWordThreshold: Float = 0.9f,
+    val listenForWakeWord: Boolean = true,
 ) {
     val sensitivity: WakeWordSensitivity
         get() = WakeWordSensitivity.ofLabel(wakeWordSensitivity) ?: WakeWordSensitivity.SLIGHTLY
@@ -69,6 +72,10 @@ interface VoiceTuningSettingsStore : SettingsStore<VoiceTuningSettings> {
 
     val wakeWordThreshold: SettingState<Float>
         get() = setting(get = { wakeWordThreshold }, set = { copy(wakeWordThreshold = it) })
+
+    /** "Listen for the wake word" (see [VoiceTuningSettings.listenForWakeWord]). */
+    val listenForWakeWord: SettingState<Boolean>
+        get() = setting(get = { listenForWakeWord }, set = { copy(listenForWakeWord = it) })
 
     /** Changes whenever the cutoffs of the wake words change (the detector must reload them). */
     val sensitivityChanges: Flow<Pair<WakeWordSensitivity, Float>>

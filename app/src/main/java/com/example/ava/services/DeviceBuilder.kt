@@ -30,6 +30,7 @@ import com.example.ava.settings.availableWakeWords
 import com.example.ava.esphome.android.wakeword.checkMicroWakeWordModel
 import com.example.ava.satellite.DisplaySettingsStore
 import com.example.ava.satellite.GainVoiceInput
+import com.example.ava.satellite.OnDemandVoiceInput
 import com.example.ava.satellite.VoiceTuningSettingsStore
 import com.example.ava.satellite.withSensitivity
 import com.example.ava.wakewords.external.ExternalWakeWordStore
@@ -121,8 +122,15 @@ class DeviceBuilder @Inject constructor(
     /**
      * WP4: the bundled and the downloaded wake words with the cutoffs of the sensitivity setting (a change restarts
      * the microphone, so the detector reloads them), and the microphone gain on the streamed audio.
+     * WP7: outermost, the setting "Listen for the wake word" (on demand: the microphone runs only during an activity;
+     * `wireSatellite` feeds it the state of the assistant).
      */
-    private fun MicrophoneSettingsStore.toVoiceInput() = GainVoiceInput(
+    private fun MicrophoneSettingsStore.toVoiceInput() = OnDemandVoiceInput(
+        inner = gainVoiceInput(),
+        listenForWakeWord = voiceTuningSettingsStore.listenForWakeWord,
+    )
+
+    private fun MicrophoneSettingsStore.gainVoiceInput() = GainVoiceInput(
         inner = VoiceInputImpl(
             microphone = combine(
                 audioProcessingSettingsStore.toMicrophone(),

@@ -21,13 +21,16 @@ object VoiceTrigger {
 
     /** The microphone opened again after a reply that asked for it. */
     const val FOLLOW_UP = "follow-up"
+
+    /** WP7: the assist key of the system (the app is the digital assistant), docs/ARCHITECTURE.md §7.3. */
+    const val ASSIST = "assist"
 }
 
 /**
  * One request of the history (docs/ARCHITECTURE.md §7.1).
  *
  * @property id the wall time of the start, ms since 1970; unique in the store
- * @property trigger the wake word phrase, [VoiceTrigger.BUTTON] or [VoiceTrigger.FOLLOW_UP]
+ * @property trigger the wake word phrase, [VoiceTrigger.BUTTON], [VoiceTrigger.ASSIST] or [VoiceTrigger.FOLLOW_UP]
  * @property audio the file name of the recording in the store's directory; null = not recorded
  * @property confirmed the request was answered with the Ja (true) / Nein (false) button
  */

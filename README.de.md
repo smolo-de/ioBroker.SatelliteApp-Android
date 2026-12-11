@@ -12,7 +12,7 @@ Die App ist ein Fork von [Ava](https://github.com/brownard/Ava) von brownard, ei
 Home Assistant (Apache-2.0). Die ganze Sprachtechnik stammt aus Ava; was der Fork geändert hat, steht in
 [NOTICE.md](NOTICE.md).
 
-> **Stand: Version 0.1.0, noch nicht auf einem echten Gerät getestet.** Die App wird gebaut und ist durch
+> **Stand: Version 0.2.0, noch nicht auf einem echten Gerät getestet.** Die App wird gebaut und ist durch
 > Unit-Tests abgedeckt, aber Mikrofon, Aktivierungswort und Wiedergabe liefen noch nie auf einem echten Handy oder
 > Tablet. Bitte melde, was du findest.
 
@@ -24,6 +24,11 @@ Home Assistant (Apache-2.0). Die ganze Sprachtechnik stammt aus Ava; was der For
   „Hey Jarvis“, „Alexa“ und weitere). Aktivierungswörter, die du in ioBroker.assistant hochlädst, lädt die App
   herunter, sobald du sie aktivierst.
 - **Sprechtaste.** Die runde Mikrofontaste auf der Uhrseite startet eine Anfrage ohne Aktivierungswort.
+- **Ohne Aktivierungswort (wahlweise).** Die App kann das Mikrofon aus lassen, solange nichts passiert, und es nur
+  für eine Anfrage öffnen, die die Sprechtaste, die Assistenten-Taste des Geräts oder ioBroker startet (siehe
+  [Ohne Aktivierungswort](#ohne-aktivierungswort)).
+- **Digitaler Assistent (wahlweise).** Die App lässt sich als App für den digitalen Assistenten von Android wählen;
+  die Assistenten-Taste startet dann eine Anfrage.
 - **Abbrechen.** „Abbrechen“ im Anfragefenster oder ein Tippen auf die Sprechtaste während einer Anfrage beendet
   Aufnahme, Warten und gesprochene Antwort sofort.
 - **Antwort auf dem Bildschirm.** Was erkannt wurde, der Antworttext und die Tasten „Ja“ / „Nein“, wenn der
@@ -125,6 +130,9 @@ standardmäßig aus, weil der Adapter die Antwort eines Satelliten noch nicht em
 3. Der Bildschirm zeigt „Ich höre zu …“, dann „Einen Moment …“, dann die Antwort, während sie gesprochen wird. Die
    Zeile unten zeigt die Zeiten. Tippen auf den Antworttext beendet die Antwort, „Abbrechen“ beendet jede Phase.
 4. Fragt der Assistent nach („… Sag ja oder nein.“), „Ja“ oder „Nein“ sagen oder auf **Ja** / **Nein** tippen.
+   Solange das Mikrofon offen ist (nach dem Aktivierungswort, der Sprechtaste und jeder Rückfrage), läuft unten ein
+   blauer Balken. Er leert sich bis zu dem Moment, in dem der Assistent aufgibt, wenn niemand spricht („noch 4 s“;
+   die letzten zwei Sekunden gelb); sobald du sprichst, zeigt er „Sprache erkannt“ und wie lange du noch reden kannst.
 5. Das Verlaufssymbol neben dem Zahnrad auf der Uhrseite öffnet die letzten 5 Anfragen, mit einer Abspieltaste für
    jede Aufnahme.
 
@@ -149,7 +157,9 @@ Zahnrad oben rechts im Startbildschirm.
 | | Nachthelligkeit | 0 % | 0 % = dunkel. |
 | | Bildschirm anlassen | Beim Laden | Nie, Beim Laden, Immer; gilt, solange der Satellitenbildschirm angezeigt wird. |
 | | Vollbild | aus | Blendet Status- und Navigationsleiste auf dem Satellitenbildschirm aus. Wischen vom Rand zeigt sie. |
-| Sprachassistent & Mikrofon | Mikrofonverstärkung | 0 dB | 0–30 dB in Schritten von 3 dB, digital. Verstärkt den Ton, der an den Assistenten geht; das Aktivierungswort bleibt unberührt. |
+| Sprachassistent & Mikrofon | Auf das Aktivierungswort hören | an | Aus: Das Mikrofon ist nur während einer Anfrage an; Anfragen startet die Sprechtaste oder die Assistenten-Taste. Spart Energie (siehe [unten](#ohne-aktivierungswort)). Gilt sofort. |
+| | Als digitalen Assistenten anbieten | aus | Die App lässt sich dann als App für den digitalen Assistenten von Android wählen, und die Assistenten-Taste startet eine Anfrage. Darunter zeigen die Einstellungen, ob die App der digitale Assistent ist, und eine Taste **Auswählen**, die die Android-Seite öffnet. Solange die App der digitale Assistent ist, ist der eigene Assistent des Geräts („Hey Google“) aus. |
+| | Mikrofonverstärkung | 0 dB | 0–30 dB in Schritten von 3 dB, digital. Verstärkt den Ton, der an den Assistenten geht; das Aktivierungswort bleibt unberührt. |
 | | Empfindlichkeit des Aktivierungsworts | Wenig empfindlich | Wenig / Mittel / Sehr empfindlich oder Eigener Schwellwert. |
 | | Schwellwert des Aktivierungsworts | 0,90 | Nur bei „Eigener Schwellwert“: niedriger = empfindlicher. |
 | | Aufnahmen behalten | an | Behält den Ton der letzten 5 Anfragen im Verlauf. |
@@ -201,6 +211,36 @@ ioBroker.assistant zeigt diese Steuerelemente des Geräts unter `assistant.0.sat
 5. In den Android-Einstellungen die App von der Akku-Optimierung ausnehmen (der Ort ist je nach Hersteller
    verschieden, meist Apps → ioBroker Satellite → Akku → Nicht eingeschränkt).
 
+## Ohne Aktivierungswort
+
+Um ihr Aktivierungswort zu hören, muss die App das Mikrofon ständig offen halten und die Erkennung auf dem
+Hauptprozessor laufen lassen. „Hey Google“ macht dasselbe auf einem eigenen Stromspar-Chip, den nur der Assistent des
+Systems nutzen darf. Auf einem Wandtablet am Ladegerät spielt das keine Rolle, auf einem **Handy im Akkubetrieb**
+schon. Dafür gibt es:
+
+1. **Einstellungen → Sprachassistent & Mikrofon → Auf das Aktivierungswort hören:** aus. Solange nichts passiert,
+   nimmt die App gar nicht auf (die Mikrofonanzeige von Android geht aus). Eine Anfrage startet die Sprechtaste auf
+   der Uhrseite, die Assistenten-Taste (unten) oder ioBroker (eine Durchsage, die zurückfragt). Das Mikrofon öffnet
+   sich, wenn die Anfrage beginnt, und bleibt offen, bis der Assistent wieder ruht: während er zuhört, nachdenkt und
+   antwortet, bei einer Folgefrage und solange ein Timer klingelt. „Stopp“ während einer Antwort oder eines
+   klingelnden Timers wirkt also weiter. Die Aktivierungswörter bleiben eingestellt, und ioBroker.assistant sieht sie
+   weiterhin. Unter der Sprechtaste steht dann „Nur Tippen – kein Aktivierungswort“.
+2. Wahlweise **Als digitalen Assistenten anbieten:** an, dann **Auswählen** und ioBroker Satellite als App für den
+   digitalen Assistenten wählen (Android: Einstellungen → Apps → Standard-Apps → App für digitalen Assistenten; die
+   Namen unterscheiden sich je nach Hersteller). Danach öffnet die Assistenten-Taste des Geräts die App und startet
+   eine Anfrage, als wäre das Aktivierungswort gehört worden. Was die Assistenten-Taste ist, hängt vom Gerät und der
+   Android-Version ab: meist langes Drücken auf die Home-Taste oder, bei Gestensteuerung, Wischen aus einer unteren
+   Ecke nach oben; manche Geräte bieten auch langes Drücken der Ein-/Aus- oder Seitentaste (oft muss sie dafür erst
+   in den Geräteeinstellungen auf den Assistenten gestellt werden). Probiere aus, was dein Gerät bietet.
+3. **Die Folge:** Solange ioBroker Satellite der digitale Assistent ist, ist der eigene Assistent des Geräts („Hey
+   Google“, Google Assistant oder Gemini) aus. Um ihn zurückzubekommen, ihn wieder als App für den digitalen
+   Assistenten wählen.
+
+Läuft der Satellit nicht, wenn du die Assistenten-Taste drückst, startet die App ihn und beginnt die Anfrage, sobald
+ioBroker.assistant verbunden ist (sie wartet bis zu 15 Sekunden; sonst bleibt „Kein Assistent verbunden“ stehen). Ist
+das Mikrofon stummgeschaltet oder der Bildschirm mit der PIN gesperrt, startet die Assistenten-Taste nichts, und der
+Bildschirm zeigt den Grund.
+
 ## Energie sparen
 
 Der Satellit hört den ganzen Tag zu: Mikrofon, Erkennung des Aktivierungsworts und WLAN laufen, solange er läuft, auch
@@ -220,6 +260,11 @@ als sonst. Was du tun kannst:
   (`display_brightness`).
 - **Ein Aktivierungswort statt zwei:** jedes aktive Aktivierungswort lässt sein eigenes Erkennungsmodell über den
   Mikrofonton laufen.
+- **Ganz ohne Aktivierungswort:** mit **Auf das Aktivierungswort hören** aus laufen Mikrofon, Tonverarbeitung und
+  Erkennungsmodelle nur während einer Anfrage (siehe [oben](#ohne-aktivierungswort)). Das spart die ständige
+  Tonverarbeitung; wie viel Akku das ausmacht, hängt vom Gerät ab und ist noch nicht gemessen. Schlafen kann das
+  Gerät dadurch nicht: Prozessor und WLAN bleiben wach wie bisher, damit die Adapter die App erreichen, die Kacheln
+  aktuell bleiben und Durchsagen und Timer weiter funktionieren.
 - **Mikrofon aus, wenn es nicht gebraucht wird:** solange `microphone_mute` an ist (oder ioBroker.assistant nicht
   verbunden ist), nimmt die App gar nicht auf. Aktivierungswort, Sprechtaste und Sprache tun dann nichts; die Kacheln
   funktionieren weiter.
@@ -254,6 +299,10 @@ als sonst. Was du tun kannst:
 - Der Knotenname verliert Buchstaben außerhalb von ASCII: aus „Küche Tablet“ wird `k-che-tablet-xxxxxx`. Der
   Anzeigename behält sie.
 - Das Verhalten mit Home Assistant nach den Änderungen des Forks ist ungetestet.
+- Der Countdown des Zuhör-Balkens verwendet die Zeiten von ioBroker.assistant 1.19.0 (5 s nach dem
+  Aktivierungswort, 8 s nach der Sprechtaste und einer Rückfrage, höchstens 12,6 s Aufnahme); der Adapter schickt sie
+  nicht mit. „Sprache erkannt“ schätzt die App selbst aus dem Mikrofonpegel; liegt sie falsch, korrigiert sich der
+  Balken, wenn die Zeit abläuft und der Adapter noch zuhört.
 
 ## Sicherheit
 

@@ -93,6 +93,14 @@
     <string name="label_full_screen">Vollbild</string>
     <string name="description_full_screen">Status- und Navigationsleiste auf dem Satellitenbildschirm ausblenden. Wischen vom Rand zeigt sie.</string>
     <string name="label_voice">Sprachassistent &amp; Mikrofon</string>
+    <string name="label_listen_wake_word">Auf das Aktivierungswort hören</string>
+    <string name="description_listen_wake_word">Aus: Das Mikrofon ist nur während einer Anfrage an. Anfragen startet die Sprechtaste oder die Assistenten-Taste. Spart Energie, z. B. auf einem Handy im Akkubetrieb.</string>
+    <string name="label_offer_assistant">Als digitalen Assistenten anbieten</string>
+    <string name="description_offer_assistant">Android führt die App dann als App für den digitalen Assistenten; dort gewählt, startet die Assistenten-Taste (z. B. langes Drücken auf Home) eine Anfrage. Solange diese App der digitale Assistent ist, ist der eigene Assistent des Geräts („Hey Google“) aus.</string>
+    <string name="description_assistant_chosen">Diese App ist der digitale Assistent.</string>
+    <string name="description_assistant_not_chosen">Noch nicht gewählt: ioBroker Satellite als App für den digitalen Assistenten wählen.</string>
+    <string name="description_assistant_choose">ioBroker Satellite als App für den digitalen Assistenten wählen.</string>
+    <string name="label_choose_assistant">Auswählen</string>
     <string name="label_mic_gain">Mikrofonverstärkung</string>
     <string name="description_mic_gain">Verstärkt den Ton, der an den Assistenten geht. Erhöhen, wenn der Assistent dich nicht hört; das Aktivierungswort bleibt unberührt.</string>
     <string name="label_wake_word_sensitivity">Empfindlichkeit des Aktivierungsworts</string>

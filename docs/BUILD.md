@@ -50,11 +50,11 @@ requests.
 
 ## Version
 
-`app/build.gradle.kts` takes the version from Gradle properties and falls back to `versionName = "0.1.0"`,
-`versionCode = 1`:
+`app/build.gradle.kts` takes the version from Gradle properties and falls back to `versionName = "0.2.0"`,
+`versionCode = 2`:
 
 ```bash
-./gradlew :app:assembleDebug -PversionName=0.2.0 -PversionCode=2
+./gradlew :app:assembleDebug -PversionName=0.3.0 -PversionCode=3
 ```
 
 The version name is part of the APK file name (`ioBrokerSatellite-0.2.0-debug.apk`) and is shown on the System page

@@ -37,6 +37,8 @@ data class Conversation(
     val confirmed: Boolean? = null,
     val shown: Boolean = false,
     val request: RequestTiming? = null,
+    /** WP8: the listening bar while the microphone streams to the adapter (§7.4); null = not listening. */
+    val listening: ListeningBar? = null,
 )
 
 /**
@@ -72,6 +74,7 @@ class VoiceUiController(
         class Confirm(val yes: Boolean) : Input
         data object Dismiss : Input
         data object Cancel : Input
+        data object Assist : Input
         class HideCheck(val generation: Int) : Input
     }
 
@@ -82,6 +85,16 @@ class VoiceUiController(
     /** The voice layer runs (`voice_assistant.is_running` or an announcement plays). */
     private val running = MutableStateFlow(false)
     private var state: EspHomeState = Connected
+
+    // WP8: the listening bar (§7.4) of the run that listens now
+    private var meter: ListeningMeter? = null
+    private var wokenFollowUp = false
+    private var wokenByPhrase = false
+    private var publishedAudioMs = 0L
+    private val _listeningAudio = MutableStateFlow(ListeningAudio())
+
+    /** WP8: the audio time of the listening bar, about ten updates a second while it streams (see [ListeningAudio]). */
+    val listeningAudio: StateFlow<ListeningAudio> = _listeningAudio.asStateFlow()
     private var hideJob: Job? = null
 
     /** An announcement plays (no run): its end is no `on_end`, the box goes 6 s after it played (dialog_hide). */
@@ -90,6 +103,9 @@ class VoiceUiController(
 
     // the open request
     private var trigger = VoiceTrigger.BUTTON
+
+    /** WP7: when [markAssist] came last (clock ms); null = none pending. */
+    private var assistMarkMs: Long? = null
     private var startedAtWallMs = 0L
     private var requestOpen = false
     private var requestHeard = ""
@@ -128,6 +144,14 @@ class VoiceUiController(
         inputs.trySend(Input.Cancel)
     }
 
+    /**
+     * WP7: the next request without a wake word comes from the assist key, not the talk ring (for the history).
+     * Call right before `wakeAssistant()`; taken by the next start within [ASSIST_MARK_MS] only.
+     */
+    fun markAssist() {
+        inputs.trySend(Input.Assist)
+    }
+
     private val conv get() = _conversation.value
     private fun update(transform: Conversation.() -> Conversation) {
         _conversation.value = _conversation.value.transform()
@@ -142,6 +166,7 @@ class VoiceUiController(
             is Input.Confirm -> onConfirm(input.yes)
             Input.Dismiss -> if (!conv.askYesNo) stopAndClose()
             Input.Cancel -> stopAndClose()
+            Input.Assist -> assistMarkMs = now()
             is Input.HideCheck -> if (input.generation == hideGeneration && !running.value) close()
         }
     }
@@ -156,8 +181,9 @@ class VoiceUiController(
                 announcing = true
                 onTtsStart(a.text)
             }
-            is VoiceActivity.MicAudio -> if (requestOpen && recordAudio() && pcm.size() < MAX_RECORDING_BYTES) {
-                a.pcm.writeTo(pcm)
+            is VoiceActivity.MicAudio -> {
+                if (requestOpen && recordAudio() && pcm.size() < MAX_RECORDING_BYTES) a.pcm.writeTo(pcm)
+                meter?.let { onListeningAudio(it, a.pcm) }
             }
             VoiceActivity.Cancelled -> if (requestOpen) requestCancelled = true
         }
@@ -168,6 +194,8 @@ class VoiceUiController(
         state = new
         val wasRunning = running.value
         running.value = new is Listening || new is Processing || new is Responding || new is VoiceError
+        if (new is Listening && old !is Listening) startListeningBar()
+        if (new !is Listening && old is Listening) stopListeningBar()
         if (new is Listening && old !is Listening) onListening()
         if (new is Processing) markSpeechEnd()
         // on_end: the run is over (a follow-up starts a new one right after); an announcement has none
@@ -181,9 +209,13 @@ class VoiceUiController(
     private suspend fun onWoken(a: VoiceActivity.Woken) {
         finishRequest()
         announcing = false
+        wokenFollowUp = a.followUp
+        wokenByPhrase = !a.followUp && a.wakeWord.isNotEmpty()
+        val assist = assistMarkMs?.let { now() - it <= ASSIST_MARK_MS } == true
+        assistMarkMs = null
         trigger = when {
             a.followUp -> VoiceTrigger.FOLLOW_UP
-            a.wakeWord.isEmpty() -> VoiceTrigger.BUTTON
+            a.wakeWord.isEmpty() -> if (assist) VoiceTrigger.ASSIST else VoiceTrigger.BUTTON
             else -> a.wakeWord
         }
         startedAtWallMs = wallClock()
@@ -231,6 +263,32 @@ class VoiceUiController(
             copy(answer = text, question = question, askYesNo = false, shown = shown || text.isNotEmpty())
         }
         startHide()
+    }
+
+    /** WP8: the microphone streams for a new run: a full bar, waiting for speech. */
+    private fun startListeningBar() {
+        val m = ListeningMeter(followUp = wokenFollowUp, wakeWordPhrase = wokenByPhrase)
+        meter = m
+        publishedAudioMs = 0
+        _listeningAudio.value = ListeningAudio(0, now(), live = true)
+        update { copy(listening = m.bar) }
+    }
+
+    /** WP8: the recording ended (STT_VAD_END), was aborted or cancelled: the bar goes. */
+    private fun stopListeningBar() {
+        val m = meter ?: return
+        meter = null
+        _listeningAudio.value = ListeningAudio(m.audioMs, now(), live = false)
+        update { copy(listening = null) }
+    }
+
+    /** WP8: one streamed chunk: count it, estimate speech, publish the phase at once and the time ten times a second. */
+    private fun onListeningAudio(m: ListeningMeter, chunk: com.google.protobuf.ByteString) {
+        if (m.push(chunk)) update { copy(listening = m.bar) }
+        if (m.audioMs - publishedAudioMs >= ListeningAudio.UPDATE_MS) {
+            publishedAudioMs = m.audioMs
+            _listeningAudio.value = ListeningAudio(m.audioMs, now(), live = true)
+        }
     }
 
     /** on_listening: right after a question the microphone listens for its answer: Ja / Nein. */
@@ -321,6 +379,9 @@ class VoiceUiController(
         const val HIDE_FIRST_MS = 2_000L
         const val HIDE_WAIT_MAX_MS = 180_000L
         const val HIDE_READ_MS = 6_000L
+
+        /** WP7: how long a [markAssist] waits for its request to start. */
+        const val ASSIST_MARK_MS = 2_000L
 
         /** At most 2 minutes of microphone audio per request (16 kHz, 16 bit). */
         const val MAX_RECORDING_BYTES = 2 * 60 * MIC_SAMPLE_RATE * 2

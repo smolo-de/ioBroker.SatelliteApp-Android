@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.navigation.compose.rememberNavController
+import com.example.ava.autostart.AssistAlias
 import com.example.ava.esphome.Connected
 import com.example.ava.satellite.DisplaySettings
 import com.example.ava.satellite.TalkBlock
@@ -82,12 +83,22 @@ class SettingsScreenshotTest {
     @Config(qualifiers = "de-rDE-w411dp-h891dp-port-xhdpi")
     fun phone_home_de() = home("phone_home_de")
 
+    /** WP7: the voice group with "listen for the wake word" off and "offer as digital assistant" on. */
+    @Test
+    @Config(qualifiers = "de-rDE-w411dp-h891dp-port-xhdpi")
+    fun phone_voice_options_de() = settings("phone_settings_voice_options_de", withoutWakeWord = true)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-port-xhdpi")
+    fun phone_voice_options_en() = settings("phone_settings_voice_options_en", withoutWakeWord = true)
+
     @Test
     @Config(qualifiers = "de-rDE-w1280dp-h800dp-land-mdpi")
     fun tablet_home_de() = home("tablet_home_de")
 
-    private fun settings(name: String) {
+    private fun settings(name: String, withoutWakeWord: Boolean = false) {
         val context = RuntimeEnvironment.getApplication()
+        if (withoutWakeWord) AssistAlias.setEnabled(context, true)
         // Robolectric lists no assets here: the picker shows the wake words as downloaded ones (WP5 lists those too)
         val external = File(context.filesDir, ExternalWakeWordStore.DIR_NAME).apply { mkdirs() }
         for (id in listOf("iobroker", "hey_bro")) {
@@ -101,7 +112,7 @@ class SettingsScreenshotTest {
         val satelliteViewModel = SatelliteSettingsViewModel(
             context,
             FakeDisplaySettingsStore(DisplaySettings(dayBrightness = 80, nightMode = true, nightBrightness = 10)),
-            FakeVoiceTuningSettingsStore(VoiceTuningSettings(micGainDb = 12f)),
+            FakeVoiceTuningSettingsStore(VoiceTuningSettings(micGainDb = 12f, listenForWakeWord = !withoutWakeWord)),
             satellite,
         )
         compose.setContent {
@@ -112,7 +123,9 @@ class SettingsScreenshotTest {
         compose.waitForIdle()
         // the whole list, one screen at a time: the first item of each shot
         val list = compose.onNode(hasScrollToIndexAction())
-        for ((i, first) in listOf(0, 7, 14, 21, 28, 35).withIndex()) {
+        // WP7: only the voice group (it starts after the display group)
+        val firsts = if (withoutWakeWord) listOf(14) else listOf(0, 7, 14, 21, 28, 35)
+        for ((i, first) in firsts.withIndex()) {
             list.performScrollToIndex(first)
             compose.waitForIdle()
             compose.onRoot().captureRoboImage(File(dir, "${name}_${i + 1}.png").path)

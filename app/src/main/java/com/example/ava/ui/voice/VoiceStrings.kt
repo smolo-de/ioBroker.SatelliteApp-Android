@@ -20,6 +20,8 @@ data class VoiceStrings(
     val timer: String,
     val music: String,
     val talkHint: String,
+    /** WP7: the hint under the ring while the wake word is off (only the ring and the assist key start). */
+    val talkHintNoWakeWord: String,
     val talkCancelHint: String,
     val notConnected: String,
     val micOff: String,
@@ -40,12 +42,20 @@ data class VoiceStrings(
     val cancelled: String,
     val byButton: String,
     val followUp: String,
+    val byAssist: String,
+    /** WP8: the seconds left of the listening bar, `%d` = seconds ("noch 4 s"). */
+    val secondsLeftFormat: String,
+    /** WP8: the listening bar after speech was (estimated to be) heard. */
+    val speechHeard: String,
     val volume: String,
     /** Decimal separator of seconds ("2,1 s" / "2.1 s"). */
     val locale: Locale,
 ) {
     /** "2,1 s". */
     fun seconds(ms: Long): String = String.format(locale, "%.1f s", ms / 1000.0)
+
+    /** WP8: "noch 4 s" / "4 s left". */
+    fun secondsLeft(seconds: Long): String = String.format(locale, secondsLeftFormat, seconds)
 
     fun stageName(stage: com.example.ava.satellite.RequestTiming.Stage): String = when (stage) {
         com.example.ava.satellite.RequestTiming.Stage.Recording -> recording
@@ -59,10 +69,11 @@ data class VoiceStrings(
         TalkBlock.Locked -> locked
     }
 
-    /** How a request started: the wake word phrase, "Taste" or "Folgefrage". */
+    /** How a request started: the wake word phrase, "Taste", "Assistenten-Taste" or "Folgefrage". */
     fun trigger(trigger: String): String = when (trigger) {
         VoiceTrigger.BUTTON -> byButton
         VoiceTrigger.FOLLOW_UP -> followUp
+        VoiceTrigger.ASSIST -> byAssist
         else -> "„$trigger“"
     }
 
@@ -78,6 +89,7 @@ data class VoiceStrings(
             timer = "Timer",
             music = "Musik",
             talkHint = "Tippen und sprechen",
+            talkHintNoWakeWord = "Nur Tippen – kein Aktivierungswort",
             talkCancelHint = "Tippen zum Abbrechen",
             notConnected = "Kein Assistent verbunden",
             micOff = "Mikrofon aus",
@@ -98,6 +110,9 @@ data class VoiceStrings(
             cancelled = "abgebrochen",
             byButton = "Taste",
             followUp = "Folgefrage",
+            byAssist = "Assistenten-Taste",
+            secondsLeftFormat = "noch %d s",
+            speechHeard = "Sprache erkannt",
             volume = "Lautstärke",
             locale = Locale.GERMANY,
         )
@@ -113,6 +128,7 @@ data class VoiceStrings(
             timer = "Timer",
             music = "Music",
             talkHint = "Tap and speak",
+            talkHintNoWakeWord = "Tap only – no wake word",
             talkCancelHint = "Tap to cancel",
             notConnected = "No assistant connected",
             micOff = "Microphone off",
@@ -133,6 +149,9 @@ data class VoiceStrings(
             cancelled = "cancelled",
             byButton = "Button",
             followUp = "Follow-up",
+            byAssist = "Assist key",
+            secondsLeftFormat = "%d s left",
+            speechHeard = "speech heard",
             volume = "Volume",
             locale = Locale.UK,
         )

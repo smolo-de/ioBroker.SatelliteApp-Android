@@ -83,13 +83,17 @@ private val STILL: State<Float> = object : State<Float> {
     override val value = 0f
 }
 
-/** The line under the ring: what a tap does, the phase, or why it is disabled. */
-fun ringLabel(phase: Phase, block: TalkBlock?, t: VoiceStrings): String = when {
+/**
+ * The line under the ring: what a tap does, the phase, or why it is disabled. WP7: with [wakeWord] off the idle hint
+ * says that only the ring (and the assist key) starts a request.
+ */
+fun ringLabel(phase: Phase, block: TalkBlock?, t: VoiceStrings, wakeWord: Boolean = true): String = when {
     phase == Phase.Listening -> t.listening
     phase == Phase.Thinking -> t.thinking
     phase == Phase.Replying -> t.replying
     phase == Phase.Error -> t.error
     block != null -> t.blocked(block)
+    !wakeWord -> t.talkHintNoWakeWord
     else -> t.talkHint
 }
 

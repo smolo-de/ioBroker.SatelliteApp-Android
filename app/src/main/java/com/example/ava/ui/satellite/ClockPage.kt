@@ -25,7 +25,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import com.example.ava.display.LockState
 import com.example.ava.satellite.VoiceControls
@@ -35,6 +38,7 @@ import com.example.ava.ui.voice.NowPlayingBar
 import com.example.ava.ui.voice.TalkRing
 import com.example.ava.ui.voice.VoiceColors
 import com.example.ava.ui.voice.ringLabel
+import com.example.ava.ui.voice.requestCardReserve
 import com.example.ava.ui.voice.ringLook
 import com.example.ava.ui.tiles.MdiIcon
 import com.example.ava.ui.tiles.TileColors
@@ -89,6 +93,9 @@ fun rememberWallTime(
  *
  * WP4 (docs/ARCHITECTURE.md §7.1): the talk ring below the time (beside it on a wide, low screen), the history icon
  * next to the gear, the running timers ([timersLine]) and the now-playing bar at the bottom.
+ *
+ * WP8 follow-up: while the request card of the voice overlays is shown ([requestCard]: the overlays draw it) and would
+ * reach into the talk block ([talkBlockCovered]), the block keeps its space but is not drawn and takes no touch.
  */
 @Composable
 fun ClockPage(
@@ -102,6 +109,7 @@ fun ClockPage(
     onTalk: () -> Unit = {},
     onHistory: (() -> Unit)? = null,
     controls: VoiceControls = VoiceControls.None,
+    requestCard: Boolean = true,
 ) {
     val m = LocalScreenMetrics.current
     val strings = LocalSatelliteStrings.current
@@ -115,22 +123,15 @@ fun ClockPage(
         val w = maxWidth.value / m.s
         val h = maxHeight.value / m.s
         val nowPlaying = voice.nowPlaying
-        val bar = if (nowPlaying != null) 42f else 0f
-        val timers = if (timersLine.isEmpty()) 0f else 30f
-        val top = 44f
-        // below the time (§7.1) whenever the time keeps at least 60 px; beside it on a low, wide screen
-        val stackedRing = (h * 0.26f).coerceIn(64f, 120f)
-        val stackedFont = (h - top - bar - 30f - stackedRing - 24f - timers - 30f) / 1.2f
-        val stacked = stackedFont >= 60f || h > w
-        val ring: Float
-        val font: Float
-        if (stacked) {
-            ring = stackedRing
-            font = stackedFont.coerceIn(44f, 96f)
-        } else {
-            ring = ((h - top - bar - 24f) * 0.6f).coerceIn(56f, 110f)
-            font = minOf((w - ring - 60f) / 2.8f, (h - top - bar - 30f - timers - 10f) / 1.2f).coerceIn(40f, 96f)
-        }
+        val layout = clockLayout(w, h, nowPlaying != null, timersLine.isNotEmpty())
+        val bar = layout.bar
+        val top = layout.top
+        val stacked = layout.stacked
+        val ring = layout.ring
+        val font = layout.font
+        // WP8 follow-up: the request card must never half cover the talk block; then the block keeps its space but is
+        // not drawn and not touchable while the card is shown (changes with the phase only, not with the audio time)
+        val hideTalk = requestCard && talkBlockCovered(layout, requestCardReserve(voice))
         val timeText = "%02d:%02d".format(time.hour, time.minute)
         val clock: @Composable () -> Unit = {
             TileText(timeText, m.font(font), TileColors.Value, bold = true, align = TextAlign.Center)
@@ -150,7 +151,7 @@ fun ClockPage(
         val talk: @Composable () -> Unit = {
             TalkRing(voice.phase, block, m.px(ring), onTalk, description = strings.voice.talkHint)
             TileText(
-                ringLabel(voice.phase, block, strings.voice), m.font(15),
+                ringLabel(voice.phase, block, strings.voice, voice.wakeWordListening), m.font(15),
                 if (block != null && !voice.phase.active) SatelliteColors.Dim else ringLook(voice.phase, block).color,
                 Modifier.padding(top = m.px(4)), align = TextAlign.Center,
             )
@@ -164,7 +165,7 @@ fun ClockPage(
                 clock()
                 timerLine()
                 Spacer(Modifier.height(m.px(14)))
-                talk()
+                Column(Modifier.hiddenIf(hideTalk), horizontalAlignment = Alignment.CenterHorizontally) { talk() }
             }
         } else {
             Row(
@@ -177,7 +178,7 @@ fun ClockPage(
                     timerLine()
                 }
                 Spacer(Modifier.width(m.px(24)))
-                Column(horizontalAlignment = Alignment.CenterHorizontally) { talk() }
+                Column(Modifier.hiddenIf(hideTalk), horizontalAlignment = Alignment.CenterHorizontally) { talk() }
             }
         }
         Row(Modifier.padding(start = m.px(2), top = m.px(2))) {
@@ -194,6 +195,98 @@ fun ClockPage(
         }
     }
 }
+
+/**
+ * The layout numbers of the clock page in design px (firmware pixels): the space [w] × [h], the top row [top], the
+ * now-playing bar [bar], the timers line [timers], the talk ring [ring], the time font [font], and whether the ring
+ * sits below the time ([stacked], §7.1) or beside it.
+ */
+data class ClockLayout(
+    val w: Float,
+    val h: Float,
+    val top: Float,
+    val bar: Float,
+    val timers: Float,
+    val ring: Float,
+    val font: Float,
+    val stacked: Boolean,
+) {
+    /** Estimated height of the talk block: the ring, 4 px and its label. */
+    val talkHeight: Float get() = ring + 4f + LABEL
+
+    /** Estimated distance of the talk block's lower edge (its label) from the bottom edge of the screen. */
+    val talkBottom: Float
+        get() = if (stacked) {
+            val content = font * 1.2f + DATE + timers + 14f + talkHeight
+            bar + 8f + (h - top - bar - 8f - content).coerceAtLeast(0f) / 2f
+        } else {
+            bar + (h - (top - 10f) - bar - talkHeight).coerceAtLeast(0f) / 2f
+        }
+
+    /** Estimated horizontal span of the talk block (beside the time it sits right of the centre). */
+    val talkSpan: ClosedFloatingPointRange<Float>
+        get() {
+            val width = maxOf(ring, LABEL_WIDTH)
+            if (stacked) return (w - width) / 2f..(w + width) / 2f
+            val clock = font * 2.6f // a little narrower than "00:00", so the block is rather taken too far left
+            val left = (w - (clock + 24f + width)) / 2f + clock + 24f
+            return left..left + width
+        }
+
+    companion object {
+        /** The ring label (15 px font, 4 px above) and the date line, as the font formulas below count them. */
+        const val LABEL = 22f
+        const val DATE = 30f
+
+        /** The widest ring label ("Nur Tippen – kein Aktivierungswort" is wider, but sits centred anyway). */
+        const val LABEL_WIDTH = 150f
+
+        /** Extra room before the card counts as reaching the talk block: an estimate, rounded towards hiding. */
+        const val MARGIN = 16f
+    }
+}
+
+/** The clock page's layout for the space [w] × [h] (design px), with or without the now-playing bar and timers. */
+fun clockLayout(w: Float, h: Float, nowPlaying: Boolean, timersShown: Boolean): ClockLayout {
+    val bar = if (nowPlaying) 42f else 0f
+    val timers = if (timersShown) 30f else 0f
+    val top = 44f
+    // below the time (§7.1) whenever the time keeps at least 60 px; beside it on a low, wide screen
+    val stackedRing = (h * 0.26f).coerceIn(64f, 120f)
+    val stackedFont = (h - top - bar - 30f - stackedRing - 24f - timers - 30f) / 1.2f
+    val stacked = stackedFont >= 60f || h > w
+    return if (stacked) {
+        ClockLayout(w, h, top, bar, timers, stackedRing, stackedFont.coerceIn(44f, 96f), stacked = true)
+    } else {
+        val ring = ((h - top - bar - 24f) * 0.6f).coerceIn(56f, 110f)
+        val font = minOf((w - ring - 60f) / 2.8f, (h - top - bar - 30f - timers - 10f) / 1.2f).coerceIn(40f, 96f)
+        ClockLayout(w, h, top, bar, timers, ring, font, stacked = false)
+    }
+}
+
+/**
+ * WP8 follow-up: whether the request card (bottom centre, [cardReserve] design px high, null while not shown; at most
+ * 330 px wide with 8 px on each side) reaches into the talk block of [layout]. Then the clock page hides the block.
+ */
+fun talkBlockCovered(layout: ClockLayout, cardReserve: Float?): Boolean {
+    if (cardReserve == null) return false
+    if (cardReserve + ClockLayout.MARGIN <= layout.talkBottom) return false
+    val card = minOf(330f, layout.w - 16f)
+    val cardLeft = (layout.w - card) / 2f - ClockLayout.MARGIN
+    val cardRight = (layout.w + card) / 2f + ClockLayout.MARGIN
+    val talk = layout.talkSpan
+    return talk.start < cardRight && talk.endInclusive > cardLeft
+}
+
+/** Keeps the space, draws nothing and takes no touch while [hidden]. */
+private fun Modifier.hiddenIf(hidden: Boolean): Modifier = if (!hidden) this else this
+    .alpha(0f)
+    .clearAndSetSemantics {}
+    .pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
 
 /** A 48 × 44 touch spot with an icon (btn_settings, btn_lock of base/display.yaml). */
 @Composable

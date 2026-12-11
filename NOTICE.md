@@ -84,6 +84,25 @@ Performance and energy (work package 6):
 - `WifiWakeLock`: the wake lock and Wi-Fi lock are not reference-counted, so one release always frees them;
   `VoiceSatelliteService` starts single-flight (a second start while one runs does nothing; a stop cancels it).
 
+Without a wake word, assist key (work package 7):
+
+- **On-demand microphone** (`app/.../satellite/OnDemandMicrophone.kt`): with the setting "Listen for the wake word"
+  off, Ava's `VoiceInput` is wrapped so the microphone and the wake word models run only while the assistant is
+  active (a request, a reply, a follow-up, a ringing timer); `DeviceBuilder` wraps the input, the setting lives in
+  `VoiceTuning.kt`.
+- **Digital assistant** (`app/.../satellite/AssistKey.kt`, `app/.../autostart/Autostart.kt`): an optional activity
+  alias with `ACTION_ASSIST` so the app can be chosen as the digital assistant app; the assist key starts a request
+  like the talk button. `MainActivity` takes the assist intent (also through `onNewIntent`) once and brings the
+  satellite screen to the front; `ServiceViewModel` starts a stopped satellite for it. The home screen alias and the
+  new alias share one helper.
+
+Listening bar (work package 8):
+
+- **Listening bar and abort countdown** (`app/.../satellite/ListeningCountdown.kt`, `app/.../ui/voice/ListeningBarView.kt`,
+  `VoiceUiController`, `VoiceOverlays`): while the microphone streams to the assistant, the conversation overlay shows
+  a bar with the time left until ioBroker.assistant 1.19.0 would give up (its limits mirrored in `AssistantLimits`),
+  counted in streamed audio, with a device-side estimate of speech from the level of the streamed audio.
+
 Removed:
 
 - **Tasker integration** (Ava's `app/.../tasker/`, its three plugin activities, strings and `docs/TASKER.md`): its

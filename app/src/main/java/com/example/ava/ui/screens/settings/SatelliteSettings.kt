@@ -45,6 +45,15 @@ interface SatelliteSettingsActions {
     fun allowOverlay()
     fun homeAlias(on: Boolean)
 
+    /** WP7: "Listen for the wake word". */
+    fun listenForWakeWord(on: Boolean)
+
+    /** WP7: "Offer as digital assistant" (the assist alias). */
+    fun assistAlias(on: Boolean)
+
+    /** WP7: the system page where the digital assistant app is chosen. */
+    fun openAssistantSettings()
+
     companion object {
         /** For screenshots. */
         val None = object : SatelliteSettingsActions {
@@ -64,6 +73,9 @@ interface SatelliteSettingsActions {
             override fun autoStart(on: Boolean) {}
             override fun allowOverlay() {}
             override fun homeAlias(on: Boolean) {}
+            override fun listenForWakeWord(on: Boolean) {}
+            override fun assistAlias(on: Boolean) {}
+            override fun openAssistantSettings() {}
         }
     }
 }
@@ -192,6 +204,45 @@ fun LazyListScope.voiceSettings(ui: SatelliteSettingsUi?, actions: SatelliteSett
     val enabled = ui != null
     val tuning = ui?.tuning
     item { SectionTitle(stringResource(R.string.label_voice)) }
+    // WP7 (docs/ARCHITECTURE.md §7.3): without the wake word, and the assist key
+    item {
+        SwitchSetting(
+            name = stringResource(R.string.label_listen_wake_word),
+            description = stringResource(R.string.description_listen_wake_word),
+            value = tuning?.listenForWakeWord ?: true,
+            enabled = enabled,
+            onCheckedChange = { actions.listenForWakeWord(it) },
+        )
+    }
+    item {
+        SwitchSetting(
+            name = stringResource(R.string.label_offer_assistant),
+            description = stringResource(R.string.description_offer_assistant),
+            value = ui?.assistAlias ?: false,
+            enabled = enabled,
+            onCheckedChange = { actions.assistAlias(it) },
+        )
+    }
+    if (ui?.assistAlias == true) {
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val held = ui.assistantRoleHeld
+                Text(
+                    when (held) {
+                        true -> stringResource(R.string.description_assistant_chosen)
+                        false -> stringResource(R.string.description_assistant_not_chosen)
+                        null -> stringResource(R.string.description_assistant_choose)
+                    },
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (held == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { actions.openAssistantSettings() }) {
+                    Text(stringResource(R.string.label_choose_assistant))
+                }
+            }
+        }
+    }
     item {
         SliderSetting(
             name = stringResource(R.string.label_mic_gain),

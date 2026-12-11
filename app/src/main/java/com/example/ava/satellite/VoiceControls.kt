@@ -12,6 +12,12 @@ interface VoiceControls {
     /** A tap on the talk ring: starts a request without the wake word, or stops the one that runs. */
     fun talk()
 
+    /**
+     * WP7: the assist key of the system (docs/ARCHITECTURE.md §7.3): as if the wake word had been heard, decided by
+     * [assistAction]; a request it starts is named "assist key" in the history.
+     */
+    fun assist()
+
     /** "Abbrechen": stops the request at once (recording, waiting, the spoken reply) and closes the box. */
     fun cancel()
 
@@ -33,6 +39,7 @@ interface VoiceControls {
     /** Does nothing (screenshots, a satellite without voice). */
     object None : VoiceControls {
         override fun talk() {}
+        override fun assist() {}
         override fun cancel() {}
         override fun dismissAnswer() {}
         override fun confirm(yes: Boolean) {}

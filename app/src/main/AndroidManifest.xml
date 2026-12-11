@@ -56,6 +56,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+        <!-- WP7 "Offer as digital assistant": switched on in the settings (AssistAlias); the system's assist key
+             (long press on home, corner swipe, on some devices the side key) then opens the app and starts a request -->
+        <activity-alias
+            android:name=".AssistAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <!-- WP5 "Start with the device": opens the app or offers it in a notification (never the service) -->
         <receiver
             android:name=".autostart.BootReceiver"

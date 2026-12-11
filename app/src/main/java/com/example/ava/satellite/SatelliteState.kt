@@ -35,6 +35,7 @@ data class SatelliteInfo(
  * @property restart stops and starts the satellite service (the "restart" of the system page)
  * @property voiceControls the talk ring, Abbrechen, Ja / Nein, the ringing screen, the now-playing bar (WP4)
  * @property history the last requests (§7.1); null = none kept
+ * @property listeningAudio WP8: the audio time of the listening bar, read only by the bar
  * @property setDayBrightness sets the day brightness as the `display_brightness` entity does (WP5: the settings
  *   screen, so the running screen follows); null = write the setting only
  */
@@ -50,6 +51,8 @@ class SatelliteState(
     val voiceControls: VoiceControls = VoiceControls.None,
     val history: VoiceHistoryStore? = null,
     val setDayBrightness: (suspend (Int) -> Unit)? = null,
+    /** WP8: the audio time of the listening bar (§7.4), about ten updates a second while the microphone streams. */
+    val listeningAudio: StateFlow<ListeningAudio> = kotlinx.coroutines.flow.MutableStateFlow(ListeningAudio()),
 )
 
 /** The IPv4 addresses of the device (Wi-Fi, Ethernet), site-local first; empty when there is no network. */

@@ -43,6 +43,13 @@ data class VoiceUiState(
     val micMuted: Boolean = false,
     /** The timing of the current request, or of the last one when none runs; null = none since the start. */
     val request: RequestTiming? = null,
+    /** WP7: the satellite listens for the wake word; false = only the talk ring and the assist key start a request. */
+    val wakeWordListening: Boolean = true,
+    /**
+     * WP8: the listening bar while the microphone streams to the adapter (§7.4), null = not listening. Its audio time
+     * is [SatelliteState.listeningAudio] (updated often, kept out of this state).
+     */
+    val listening: ListeningBar? = null,
 ) {
     enum class Phase {
         Idle, Listening, Thinking, Replying, Error, NotConnected, MicOff;

@@ -11,7 +11,7 @@ adapters it looks like the
 It is a fork of [Ava](https://github.com/brownard/Ava) by brownard, an ESPHome voice satellite for Home Assistant
 (Apache-2.0). All of the voice engine comes from Ava; see [NOTICE.md](NOTICE.md) for what this fork changed.
 
-> **Status: version 0.1.0, not yet tested on a real device.** The app is built and covered by unit tests,
+> **Status: version 0.2.0, not yet tested on a real device.** The app is built and covered by unit tests,
 > but microphone, wake word and playback have never run on a real phone or tablet. Please report what you find.
 
 ## What it does
@@ -21,6 +21,11 @@ It is a fork of [Ava](https://github.com/brownard/Ava) by brownard, an ESPHome v
   install), "Hey Bro", "Alisa" and Ava's models ("Okay Nabu", "Hey Jarvis", "Alexa" and others). Wake words that you
   upload in ioBroker.assistant are downloaded by the app when you activate them.
 - **Talk button.** The round microphone button on the clock page starts a request without the wake word.
+- **Without a wake word (optional).** The app can leave the microphone off while nothing happens and open it only
+  for a request started with the talk button, the assist key of the device or by ioBroker (see
+  [Using the app without a wake word](#using-the-app-without-a-wake-word)).
+- **Digital assistant (optional).** The app can be chosen as the digital assistant app of Android; the assist key
+  then starts a request.
 - **Cancel.** "Cancel" in the request window, or a tap on the talk button while a request runs, stops recording,
   waiting and the spoken answer at once.
 - **Answer on screen.** What was heard, the answer text, and "Yes" / "No" buttons when the assistant asks back.
@@ -116,6 +121,9 @@ by default, because the adapter cannot receive the answer from a satellite yet.
 3. The screen shows "Listening …", then "One moment …", then the answer while it is spoken. The line at the bottom
    shows the timing. A tap on the answer text stops it, "Cancel" stops any phase.
 4. If the assistant asks back ("… yes or no?"), say "yes" or "no", or tap **Yes** / **No**.
+   While the microphone is open (after the wake word, the talk button and every follow-up question) a blue bar runs
+   along the lower edge. It empties towards the moment the assistant gives up if nobody speaks ("4 s left"; the last
+   two seconds are amber); once you speak it shows "speech heard" and how long you may still talk.
 5. The history icon next to the gear on the clock page opens the last 5 requests with a play button for each
    recording.
 
@@ -139,7 +147,9 @@ right of the start screen.
 | | Night brightness | 0 % | 0 % = dark. |
 | | Keep screen on | While charging | Never, While charging, Always; applies while the satellite screen is shown. |
 | | Full screen | off | Hides the status and navigation bars on the satellite screen. Swipe from the edge to show them. |
-| Voice & microphone | Microphone gain | 0 dB | 0–30 dB in 3 dB steps, digital. Amplifies the audio sent to the assistant; the wake word is not affected. |
+| Voice & microphone | Listen for the wake word | on | Off: the microphone is only on during a request; start one with the talk button or the assist key. Saves energy (see [below](#using-the-app-without-a-wake-word)). Applies at once. |
+| | Offer as digital assistant | off | Lets you choose the app as the digital assistant app of Android, so the assist key starts a request. Below it the settings show whether the app is the digital assistant and a button **Choose** that opens the Android page. While the app is the digital assistant, the device's own assistant ("Hey Google") is off. |
+| | Microphone gain | 0 dB | 0–30 dB in 3 dB steps, digital. Amplifies the audio sent to the assistant; the wake word is not affected. |
 | | Wake word sensitivity | Slightly sensitive | Slightly / Moderately / Very sensitive, or Custom. |
 | | Wake word threshold | 0.90 | Only with "Custom": lower = more sensitive. |
 | | Keep recordings | on | Keeps the audio of the last 5 requests in the history. |
@@ -190,6 +200,33 @@ ioBroker.assistant shows these controls of the device under `assistant.0.satelli
 5. In the Android settings, exclude the app from battery optimisation (the place differs between manufacturers,
    usually Apps → ioBroker Satellite → Battery → Unrestricted).
 
+## Using the app without a wake word
+
+To hear its wake word, the app has to keep the microphone open and run the detection on the main processor all the
+time. "Hey Google" does the same on a special low-power chip, which only the system's own assistant may use. On a
+wall tablet on a charger that does not matter; on a **phone on battery** it does. For that case:
+
+1. **Settings → Voice & microphone → Listen for the wake word:** off. While nothing happens the app does not record
+   at all (Android's microphone indicator goes off). A request starts with the talk button on the clock page, the
+   assist key (below), or from ioBroker (an announcement that asks something back). The microphone opens when the
+   request starts and stays open until the assistant is idle again: while it listens, thinks and answers, for a
+   follow-up question and while a timer rings, so "stop" during an answer or a ringing timer keeps working. The
+   wake words stay configured and ioBroker.assistant still sees them. The hint under the talk button then reads
+   "Tap only – no wake word".
+2. Optionally **Offer as digital assistant:** on, then **Choose** and pick ioBroker Satellite as the digital
+   assistant app (Android: Settings → Apps → Default apps → Digital assistant app; the names differ between
+   manufacturers). From then on the device's assist key opens the app and starts a request, as if the wake word had
+   been heard. What the assist key is depends on the device and the Android version: usually a long press on the
+   home button or, with gesture navigation, a swipe up from a bottom corner; some devices also offer a long press on
+   the power or side key (often it has to be switched to the assistant in the device settings first). Try what your
+   device offers.
+3. **The consequence:** while ioBroker Satellite is the digital assistant, the device's own assistant ("Hey Google",
+   Google Assistant or Gemini) is off. To get it back, choose it again as the digital assistant app.
+
+If the satellite is stopped when you press the assist key, the app starts it and starts the request as soon as
+ioBroker.assistant has connected (it waits up to 15 seconds; otherwise "No assistant connected" stays). With the
+microphone muted or the screen locked by the PIN, the assist key starts nothing and the screen shows why.
+
 ## Saving energy
 
 The satellite listens all day: the microphone, the wake word detection and Wi-Fi keep running while it runs, also
@@ -206,6 +243,11 @@ you can do:
   the satellite screen does no work at all.
 - **Brightness:** full brightness only where it is needed; ioBroker can lower it at times (`display_brightness`).
 - **One wake word instead of two:** every active wake word runs its own detection model on the microphone audio.
+- **No wake word at all:** with **Listen for the wake word** off the microphone, the audio processing and the
+  detection models run only during a request (see [above](#using-the-app-without-a-wake-word)). That saves the
+  continuous audio processing; how much battery that is differs between devices and has not been measured yet. It
+  does not let the device sleep: the processor and Wi-Fi stay awake as before, so the adapters can reach the app, tiles stay up to date and
+  announcements and timers keep working.
 - **Microphone off when it is not needed:** while `microphone_mute` is on (or ioBroker.assistant is not connected) the
   app does not record at all. Wake word, talk button and voice do nothing then; tiles keep working.
 - **Battery optimisation:** the app must be excluded from it, otherwise Android stops the satellite after a while.
@@ -238,6 +280,10 @@ you can do:
 - Ava's Tasker integration was removed: its library is GPL-3.0, this app is Apache-2.0.
 - The node name drops non-ASCII letters: "Küche Tablet" becomes `k-che-tablet-xxxxxx`. The friendly name keeps them.
 - Behaviour with Home Assistant after the fork's changes is untested.
+- The countdown of the listening bar uses the times of ioBroker.assistant 1.19.0 (5 s after the wake word, 8 s
+  after the talk button and a question, at most 12.6 s of recording); the adapter does not send them. "Speech heard"
+  is the app's own estimate from the microphone level; if it is wrong, the bar corrects itself when the time runs out
+  and the adapter is still listening.
 
 ## Security
 

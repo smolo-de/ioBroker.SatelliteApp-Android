@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.ava.autostart.openAssistantSettings
 import com.example.ava.autostart.overlayPermissionIntent
 import com.example.ava.satellite.DisplayLanguage
 import com.example.ava.satellite.KeepScreenOn
@@ -109,6 +110,19 @@ fun rememberSatelliteSettingsActions(
 
             override fun homeAlias(on: Boolean) {
                 viewModel.setHomeAlias(on)
+            }
+
+            override fun listenForWakeWord(on: Boolean) {
+                viewModel.setListenForWakeWord(on)
+            }
+
+            override fun assistAlias(on: Boolean) {
+                viewModel.setAssistAlias(on)
+            }
+
+            override fun openAssistantSettings() {
+                // the status is read again when the settings screen resumes (refresh above)
+                context.openAssistantSettings()
             }
         }
     }

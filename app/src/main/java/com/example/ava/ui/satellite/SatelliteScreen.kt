@@ -75,6 +75,8 @@ fun satellitePages(board: TileBoard): List<Int> = listOf(PAGE_SYSTEM, PAGE_CLOCK
  *   bar, the now-playing bar. Read `state.voice` (VoiceUiState) and `state.timers` in it. An overlay that covers the
  *   page should take the touches itself (e.g. [consumeTouches]); every touch is reported to the display core
  *   (`userActivity`) by this screen already.
+ * @param requestCard whether [voiceOverlays] draws the request card of `VoiceOverlays` (WP8 follow-up: the clock page
+ *   hides its talk block where the card would half cover it); false only for screenshots of the bare talk ring
  */
 @Composable
 fun SatelliteScreen(
@@ -84,6 +86,7 @@ fun SatelliteScreen(
     onSettings: () -> Unit = onOpenApp,
     now: () -> LocalDateTime = { LocalDateTime.now() },
     voiceOverlays: @Composable BoxScope.() -> Unit = {},
+    requestCard: Boolean = true,
 ) {
     val display = state.display
     val board by display.board.collectAsStateWithLifecycle()
@@ -205,6 +208,7 @@ fun SatelliteScreen(
                             onTalk = { state.voiceControls.talk() },
                             onHistory = if (state.history != null) ({ historyOpen = true }) else null,
                             controls = state.voiceControls,
+                            requestCard = requestCard,
                         )
                         PAGE_SYSTEM -> SystemPage(
                             system = SystemInfo(

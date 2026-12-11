@@ -46,7 +46,10 @@ import com.example.ava.ui.satellite.consumeTouches
 import com.example.ava.ui.tiles.MdiIcon
 import com.example.ava.ui.tiles.TileText
 import com.example.ava.ui.tiles.UiIcons
+import com.example.ava.satellite.ListeningAudio
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The voice overlays of the device screen (docs/ARCHITECTURE.md §7, §7.1), for the `voiceOverlays` slot of
@@ -56,21 +59,31 @@ import kotlinx.coroutines.delay
 @Composable
 fun BoxScope.VoiceOverlays(state: SatelliteState) {
     val voice by state.voice.collectAsStateWithLifecycle()
-    VoiceOverlays(voice, state.clock, state.voiceControls)
+    VoiceOverlays(voice, state.clock, state.voiceControls, state.listeningAudio)
 }
 
-/** [VoiceOverlays] from a [VoiceUiState] (screenshots). */
+private val NO_AUDIO = MutableStateFlow(ListeningAudio())
+
+/**
+ * [VoiceOverlays] from a [VoiceUiState] (screenshots). [audio]: the audio time of the listening bar (WP8, §7.4), read
+ * only by the bar and its countdown line.
+ */
 @Composable
-fun BoxScope.VoiceOverlays(voice: VoiceUiState, clock: Clock, controls: VoiceControls) {
+fun BoxScope.VoiceOverlays(
+    voice: VoiceUiState,
+    clock: Clock,
+    controls: VoiceControls,
+    audio: StateFlow<ListeningAudio> = NO_AUDIO,
+) {
     val running = voice.phase.active || voice.phase == Phase.Error
     val nowMs = rememberNowMs(clock, ticking = voice.request?.finished == false)
-    val card = !voice.conversationShown && running
+    val card = requestCardShown(voice)
     when {
         voice.conversationShown -> ConversationBox(
-            voice, nowMs, running,
+            voice, nowMs, running, audio, clock,
             onDismiss = controls::dismissAnswer, onCancel = controls::cancel, onConfirm = controls::confirm,
         )
-        card -> RequestCard(voice, nowMs, onCancel = controls::cancel)
+        card -> RequestCard(voice, nowMs, audio, clock, onCancel = controls::cancel)
     }
     if (voice.volumeShown) VolumeBar(voice.volume, Modifier.align(if (card) Alignment.TopCenter else Alignment.BottomCenter))
     if (voice.ringing) RingingScreen(voice.ringingName, onStop = controls::stopRinging)
@@ -133,6 +146,8 @@ private fun ConversationBox(
     voice: VoiceUiState,
     nowMs: () -> Long,
     running: Boolean,
+    audio: StateFlow<ListeningAudio>,
+    clock: Clock,
     onDismiss: () -> Unit,
     onCancel: () -> Unit,
     onConfirm: (Boolean) -> Unit,
@@ -140,8 +155,11 @@ private fun ConversationBox(
     val m = LocalScreenMetrics.current
     val s = LocalSatelliteStrings.current
     val t = s.voice
+    val listening = voice.listening
     Box(
         Modifier.fillMaxSize().background(VoiceColors.Panel)
+            // WP8: while the microphone streams the whole box is framed in the listening colour (seen across a room)
+            .then(if (listening != null) Modifier.border(m.px(4), VoiceColors.Listening) else Modifier)
             .consumeTouches(onTouch = { if (!voice.askYesNo) onDismiss() })
             .padding(m.px(12)),
     ) {
@@ -150,7 +168,8 @@ private fun ConversationBox(
                 Column(Modifier.weight(1f).padding(end = m.px(8))) {
                     TileText(heardLine(voice, s.yes, s.no), m.font(16), VoiceColors.Heard, maxLines = 2)
                     // the phase under what was heard, unless the middle already says it (no answer yet)
-                    if (voice.answer.isNotEmpty()) {
+                    // (WP8: while listening the line above the bar says it, larger)
+                    if (voice.answer.isNotEmpty() && listening == null) {
                         TileText(phaseLine(voice, t), m.font(14), phaseColor(voice.phase), Modifier.padding(top = m.px(2)))
                     }
                 }
@@ -166,6 +185,24 @@ private fun ConversationBox(
                         TileText(t.listening, m.font(22), VoiceColors.Listening, align = TextAlign.Center)
                 }
             }
+            // WP8: the microphone listens again (a follow-up): say so clearly, with the time left
+            if (listening != null) {
+                Column(
+                    Modifier.fillMaxWidth().padding(bottom = m.px(8)),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (voice.answer.isNotEmpty()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MdiIcon(UiIcons.MICROPHONE, VoiceColors.Listening, m.px(30))
+                            TileText(t.listening, m.font(24), VoiceColors.Listening, Modifier.padding(start = m.px(4)))
+                        }
+                    }
+                    CountdownLine(
+                        listening, audio, clock, voice.request, nowMs, m.font(16), Color.White,
+                        Modifier.padding(top = m.px(2)), align = TextAlign.Center,
+                    )
+                }
+            }
             if (voice.askYesNo) {
                 TileText(
                     t.yesNoHint, m.font(16), VoiceColors.Hint, Modifier.fillMaxWidth().padding(bottom = m.px(8)),
@@ -175,11 +212,14 @@ private fun ConversationBox(
                     BigButton(s.yes, VoiceColors.Yes) { onConfirm(true) }
                     BigButton(s.no, VoiceColors.No) { onConfirm(false) }
                 }
-            } else {
+            } else if (listening == null) {
                 TimingText(
                     voice.request, nowMs, m.font(14), SatelliteColors.Dim,
                     Modifier.fillMaxWidth(), align = TextAlign.Center,
                 )
+            }
+            if (listening != null) {
+                ListeningBarView(listening, audio, clock, m.px(12), Modifier.padding(top = m.px(10)))
             }
         }
     }
@@ -202,27 +242,66 @@ private fun phaseColor(phase: Phase): Color = when (phase) {
     else -> SatelliteColors.Dim
 }
 
+/** Whether the [RequestCard] is shown: a request runs (or failed) and the conversation box is not open. */
+fun requestCardShown(voice: VoiceUiState): Boolean =
+    !voice.conversationShown && (voice.phase.active || voice.phase == Phase.Error)
+
+/**
+ * The height the [RequestCard] takes from the bottom edge, in design px, its bottom padding included, rounded up
+ * (WP8 follow-up). The clock page hides its talk block when the card would reach into it ([requestCardReserve]).
+ * Measured from the phone screenshot: about 95 px while listening (with the countdown line and the bar), about 60 px
+ * otherwise (thinking, error).
+ */
+object RequestCardSize {
+    const val LISTENING = 112f
+    const val OTHER = 80f
+}
+
+/** The height the request card needs for [voice], or null while it is not shown. */
+fun requestCardReserve(voice: VoiceUiState): Float? = when {
+    !requestCardShown(voice) -> null
+    voice.listening != null -> RequestCardSize.LISTENING
+    else -> RequestCardSize.OTHER
+}
+
 /** While listening or thinking without the box: a card at the bottom with the phase, its time and Abbrechen. */
 @Composable
-private fun BoxScope.RequestCard(voice: VoiceUiState, nowMs: () -> Long, onCancel: () -> Unit) {
+private fun BoxScope.RequestCard(
+    voice: VoiceUiState,
+    nowMs: () -> Long,
+    audio: StateFlow<ListeningAudio>,
+    clock: Clock,
+    onCancel: () -> Unit,
+) {
     val m = LocalScreenMetrics.current
     val t = LocalSatelliteStrings.current.voice
     val look = ringLook(voice.phase, null)
-    Row(
+    val listening = voice.listening
+    Column(
         Modifier.align(Alignment.BottomCenter).padding(bottom = m.px(10), start = m.px(8), end = m.px(8))
             .widthIn(max = m.px(330)).fillMaxWidth()
             .background(VoiceColors.Disc, RoundedCornerShape(m.px(14)))
             .border(m.px(2), look.color, RoundedCornerShape(m.px(14)))
             .consumeTouches()
             .padding(horizontal = m.px(10), vertical = m.px(8)),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        MdiIcon(look.icon, look.color, m.px(30))
-        Column(Modifier.weight(1f).padding(horizontal = m.px(8))) {
-            TileText(phaseLine(voice, t), m.font(18), Color.White)
-            TimingText(voice.request, nowMs, m.font(14), SatelliteColors.Date)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            MdiIcon(look.icon, look.color, m.px(30))
+            Column(Modifier.weight(1f).padding(horizontal = m.px(8))) {
+                TileText(phaseLine(voice, t), m.font(18), Color.White)
+                if (listening == null) TimingText(voice.request, nowMs, m.font(14), SatelliteColors.Date)
+            }
+            CancelButton(t.cancel, onCancel)
         }
-        CancelButton(t.cancel, onCancel)
+        // WP8: while listening, the seconds left beside the running recording time (full width, so it fits on a
+        // phone), then the bar
+        if (listening != null) {
+            CountdownLine(
+                listening, audio, clock, voice.request, nowMs, m.font(14), SatelliteColors.Date,
+                Modifier.padding(top = m.px(4)),
+            )
+            ListeningBarView(listening, audio, clock, m.px(8), Modifier.padding(top = m.px(6)))
+        }
     }
 }
 

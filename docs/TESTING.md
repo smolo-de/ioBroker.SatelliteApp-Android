@@ -280,6 +280,88 @@ Jedes Steuerelement unter `assistant.0.satellites.<id>.controls` einmal schreibe
 - [ ] **Akku-Optimierung.** Ohne Ausnahme für die App: läuft der Satellit nach 1 Stunde mit ausgeschaltetem Bildschirm
   noch (reagiert er auf das Aktivierungswort)? Mit Ausnahme wiederholen.
 
+## 18. Ohne Aktivierungswort und Assistenten-Taste (ab 0.2.0)
+
+Erst auf dem Handy. Vorher: Satellit läuft, ioBroker.assistant verbunden.
+
+**Ohne Aktivierungswort** (Einstellungen → Sprachassistent & Mikrofon → „Auf das Aktivierungswort hören“ aus):
+
+- [ ] **Hinweis.** Erwartet: unter der Sprechtaste steht „Nur Tippen – kein Aktivierungswort“; das Aktivierungswort
+  bewirkt nichts mehr. Wieder an: „Tippen und sprechen“, das Aktivierungswort wirkt sofort wieder (ohne Neustart).
+- [ ] **[wichtig] Mikrofonanzeige von Android.** Solange nichts passiert, ist die Mikrofonanzeige (grüner Punkt oben
+  rechts, ab Android 12) aus. Auf die Sprechtaste tippen: sie geht an; nach dem Ende der Antwort geht sie nach etwa
+  1 Sekunde wieder aus.
+- [ ] **[wichtig] Anfang der Anfrage.** Auf die Sprechtaste tippen und **sofort** sprechen, einmal mit und einmal
+  ohne Aktivierungston (Töne → Aktivierungston aus). Erwartet: die ersten Wörter werden erkannt (Verlauf → Aufnahme
+  anhören). Mit „Auf das Aktivierungswort hören“ an zum Vergleich wiederholen.
+- [ ] **[wichtig] „Stopp“ während einer Antwort.** Eine lange Antwort anfordern, währenddessen „Stopp“ sagen.
+  Erwartet: die Antwort bricht ab.
+- [ ] **[wichtig] Klingelnder Timer.** Einen Timer von 1 Minute stellen, warten, bis er klingelt; „Stopp“ sagen.
+  Erwartet: das Mikrofon geht beim Klingeln an, „Stopp“ beendet es, danach geht die Mikrofonanzeige aus.
+- [ ] **[wichtig] Durchsage mit Rückfrage aus ioBroker.** Eine Durchsage mit `start_conversation` (Folgefrage)
+  auslösen. Erwartet: die Durchsage wird gesprochen, danach hört die App zu und die Antwort wird erkannt.
+- [ ] **Folgefrage.** Eine Anfrage, auf die der Assistent zurückfragt („… Sag ja oder nein.“). Erwartet: das
+  Mikrofon bleibt offen, „Ja“ wird erkannt.
+- [ ] **Umschalten während einer Anfrage.** Während der Antwort die Einstellung ausschalten (zweites Gerät oder
+  schnell in den Einstellungen). Erwartet: die Anfrage läuft zu Ende, dann geht das Mikrofon aus.
+- [ ] **Stummschaltung.** `microphone_mute` an: die Sprechtaste ist gesperrt, das Mikrofon bleibt aus.
+- [ ] **Akku.** Wie Abschnitt 17, Handy 2 Stunden ohne Ladegerät, einmal mit und einmal ohne Aktivierungswort;
+  Akkuverlust pro Stunde notieren.
+
+**Als digitalen Assistenten anbieten** (Einstellungen → Sprachassistent & Mikrofon):
+
+- [ ] **[wichtig] Liste der Assistenten-Apps.** Einschalten, „Auswählen“ antippen. Erwartet: eine Android-Seite
+  öffnet sich (Spracheingabe oder Standard-Apps); unter „App für digitalen Assistenten“ steht ioBroker Satellite zur
+  Wahl. Notiere den Weg, falls die Seite eine andere ist. Wählen, zurück in die App: der Status zeigt „Diese App ist
+  der digitale Assistent.“ Ausschalten: ioBroker Satellite verschwindet aus der Liste (Android 10+: Status prüfen).
+- [ ] **[wichtig] Jede Assistenten-Auslösung des Geräts.** Langes Drücken auf Home, Wischen aus der unteren Ecke,
+  langes Drücken der Ein-/Aus- oder Seitentaste (falls das Gerät es anbietet). Notiere, welche wirken. Erwartet:
+  die App kommt nach vorn, eine Anfrage beginnt („Ich höre zu …“), im Verlauf steht „Assistenten-Taste“.
+- [ ] **[wichtig] Aus anderen Seiten.** Assistenten-Taste, während die Einstellungen oder Avas Startbildschirm
+  offen sind, und während eine andere App vorn ist. Erwartet: der Satellitenbildschirm kommt nach vorn, die Anfrage
+  beginnt.
+- [ ] **[wichtig] Kaltstart.** Satellit stoppen, App aus den letzten Apps wischen, Assistenten-Taste. Erwartet: die
+  App startet, der Satellit startet, und sobald ioBroker.assistant verbunden ist (höchstens 15 s), beginnt die
+  Anfrage. Ohne Verbindung bleibt „Kein Assistent verbunden“.
+- [ ] **[wichtig] Gerät gesperrt (Android-Sperrbildschirm).** Bildschirm aus, Gerät mit Android-PIN gesperrt,
+  Assistenten-Taste. Notiere, was passiert (fragt Android erst nach der Entsperrung? Startet die Anfrage danach?).
+- [ ] **Drehen und Sprache.** Nach einer Assistenten-Anfrage das Gerät drehen und die Sprache umstellen. Erwartet:
+  keine zweite Anfrage.
+- [ ] **Während einer Anfrage.** Assistenten-Taste, während die App zuhört oder nachdenkt: nichts Neues. Während
+  einer Antwort: eine neue Anfrage (wie beim Aktivierungswort). Während ein Timer klingelt: der Timer verstummt.
+- [ ] **Gesperrt oder stumm.** Bildschirmsperre der App (PIN) an oder `microphone_mute` an, Assistenten-Taste.
+  Erwartet: keine Anfrage, die Uhrseite zeigt den Grund („Gesperrt“ / „Mikrofon aus“).
+- [ ] **[wichtig] „Hey Google“.** Solange die App der digitale Assistent ist, reagiert „Hey Google“ nicht. Google
+  wieder wählen: es funktioniert wieder.
+
+## 19. Zuhör-Balken und Countdown (ab 0.2.0)
+
+Vorher: Satellit läuft, ioBroker.assistant verbunden, im Adapter das Debug-Log an (die Zeilen der Sprachaufnahme
+zeigen, wann und warum er die Aufnahme beendet). Die Zeiten im Balken sind die von ioBroker.assistant 1.19.0.
+
+- [ ] **[wichtig] Erste Anfrage, niemand spricht.** Aktivierungswort sagen, dann schweigen. Erwartet: unten ein
+  blauer Balken mit Lauflicht, „noch 5 s“ zählt herunter, die letzten zwei Sekunden gelb; der Balken erreicht null,
+  wenn der Adapter aufgibt (Adapter-Log vergleichen: nicht deutlich vorher, nicht deutlich nachher). Dasselbe mit der
+  Sprechtaste: „noch 8 s“.
+- [ ] **[wichtig] Rückfrage, niemand spricht.** Eine Anfrage mit Rückfrage („testLamp ausschalten?“), dann
+  schweigen. Erwartet: Frage und **Ja** / **Nein** bleiben, darüber „Ich höre zu …“ mit „noch 8 s“, unten der Balken;
+  er erreicht null, wenn der Adapter aufgibt (Log vergleichen).
+- [ ] **[wichtig] Rückfrage aus der Entfernung.** Aus 3–4 m auf den Bildschirm sehen, während eine Rückfrage zuhört.
+  Erwartet: eindeutig erkennbar, dass das Gerät zuhört (blauer Rahmen, Balken, „Ich höre zu …“).
+- [ ] **[wichtig] Sprache erkannt.** Aktivierungswort, kurz warten, dann eine längere Anfrage sprechen. Erwartet:
+  sobald du sprichst, steht „Sprache erkannt“ da und der Balken füllt sich wieder; nach dem Ende der Anfrage
+  verschwindet er. Notiere, wie schnell der Wechsel kommt, und ob er bei Geräuschen (Klatschen, Tür) fälschlich kommt.
+- [ ] **[wichtig] Nicht aufhören zu reden.** Nach dem Aktivierungswort ununterbrochen reden (vorlesen). Erwartet: der
+  Balken erreicht null, wenn der Adapter nach etwa 12 s abbricht.
+- [ ] **[wichtig] Dialogmodus des Adapters** (falls eingeschaltet). Erwartet: der Balken zählt zuerst wie bei einer
+  Rückfrage herunter; hört der Adapter danach weiter zu, geht er auf „Sprache erkannt“ und später in ein Lauflicht
+  ohne Zahl über, nie auf eine negative oder hängende Zahl. Notiere, was du siehst.
+- [ ] **[wichtig] Abgesenkte Sprachschwelle.** In ioBroker.assistant die „Sprachschwelle“ des Geräts senken (z. B.
+  auf 120) und leise sprechen. Erwartet: der Adapter versteht dich; notiere, ob „Sprache erkannt“ trotzdem erscheint
+  oder erst die Selbstkorrektur nach Ablauf der Zeit greift.
+- [ ] **Abbrechen.** Während der Balken läuft „Abbrechen“ tippen. Erwartet: der Balken verschwindet sofort.
+- [ ] **Ruhe.** Ohne Anfrage: kein Balken, kein Lauflicht.
+
 ## Rückmeldung
 
 Für jeden Fehler bitte:

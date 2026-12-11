@@ -165,6 +165,12 @@ fun wireSatellite(
     val voiceAssistant = device.voiceAssistant
     val timers = voiceAssistant.allTimers.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    // WP7: the microphone without the wake word follows the assistant (§7.3); subscribed before the device starts
+    val onDemand = voiceAssistant.voiceInput as? OnDemandVoiceInput
+    onDemand?.let { scope.followAssistant(it, voiceAssistant.activity, timers) }
+    val wakeWordListening = onDemand?.listenForWakeWord?.stateIn(scope, SharingStarted.Eagerly, true)
+        ?: MutableStateFlow(true)
+
     // the settings entities (WP4): timers, and the day brightness applied as the display_brightness action does
     val brightnessAction = displayActions.firstOrNull { it.name == "display_brightness" }
     val setDayBrightness: suspend (Int) -> Unit = { value ->
@@ -206,13 +212,14 @@ fun wireSatellite(
     }
     val nowPlaying = combine(mediaState, voiceEntities.mediaTitle) { s, title -> nowPlaying(s, title) }
 
-    val base = combine(voiceAssistant.state, voiceAssistant.voiceInput.muted, timers) { state, muted, t ->
-        voiceUiState(state, muted, t)
+    val base = combine(voiceAssistant.state, voiceAssistant.voiceInput.muted, timers, wakeWordListening) { state, muted, t, w ->
+        voiceUiState(state, muted, t).copy(wakeWordListening = w)
     }
     val voice = combine(base, controller.conversation, nowPlaying, volume, volumeShown) { b, c, np, v, vs ->
         b.copy(
             heard = c.heard, answer = c.answer, askYesNo = c.askYesNo, conversationShown = c.shown,
             confirmed = c.confirmed, request = c.request, nowPlaying = np, volume = v, volumeShown = vs,
+            listening = c.listening,
         )
     }.stateIn(scope, SharingStarted.Eagerly, VoiceUiState())
 
@@ -223,6 +230,18 @@ fun wireSatellite(
                 v.phase.active || v.phase == VoiceUiState.Phase.Error ||
                     voiceAssistant.state.value is VoiceError -> controller.cancel()
                 talkBlock(v, display.lock.value.locked) == null -> voiceAssistant.wakeAssistant()
+            }
+        }
+
+        override fun assist() {
+            // WP7: the assist key (§7.3); the satellite runs here, ServiceViewModel starts a stopped one first
+            when (assistAction(running = true, voice = voice.value, locked = display.lock.value.locked)) {
+                AssistAction.REQUEST -> {
+                    controller.markAssist()
+                    voiceAssistant.wakeAssistant()
+                }
+                AssistAction.STOP_TIMER -> voiceAssistant.stopTimer()
+                AssistAction.SHOW, AssistAction.START_SATELLITE -> {}
             }
         }
 
@@ -251,6 +270,7 @@ fun wireSatellite(
         voiceControls = controls,
         history = history,
         setDayBrightness = setDayBrightness,
+        listeningAudio = controller.listeningAudio,
     )
     return Satellite(device, state, scope)
 }

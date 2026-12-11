@@ -63,6 +63,10 @@ import com.example.ava.ui.tiles.TileActions
 import com.example.ava.ui.tiles.TileGrid
 import com.example.esphomeproto.api.LogLevel
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.example.ava.satellite.AssistantLimits
+import com.example.ava.satellite.CountdownPhase
+import com.example.ava.satellite.ListeningAudio
+import com.example.ava.satellite.ListeningBar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -140,6 +144,7 @@ class SatelliteScreenshotTest {
                     is Screen -> SatelliteScreen(
                         s.state, onOpenApp = {}, now = { time },
                         voiceOverlays = { if (s.overlays) VoiceOverlays(s.state) },
+                        requestCard = s.overlays,
                     )
                     is Page -> TilePage(s.fill)
                     is History -> HistoryScene(s.store, s.language)
@@ -191,6 +196,15 @@ class SatelliteScreenshotTest {
         }
         scene = Screen("ring", state(voice = VoiceUiState(phase = Phase.MicOff, micMuted = true)), overlays = false)
         shot("ring_micoff")
+        // WP7: without the wake word the idle hint says that only the ring (and the assist key) starts a request
+        scene = Screen("ring", state(voice = VoiceUiState(phase = Phase.Idle, wakeWordListening = false)), overlays = false)
+        shot("ring_no_wake_word")
+        scene = Screen(
+            "ring_en",
+            state(language = DisplayLanguage.EN, voice = VoiceUiState(phase = Phase.Idle, wakeWordListening = false)),
+            overlays = false,
+        )
+        shot("ring_no_wake_word_en")
         // the clock with running timers and music (English)
         scene = Screen(
             "clock_media",
@@ -204,8 +218,29 @@ class SatelliteScreenshotTest {
 
         // ---- WP4: the voice overlays --------------------------------------------------------------------------
         val now = MonotonicClock.nowMs()
-        scene = Screen("listening", state(voice = VoiceUiState(phase = Phase.Listening, request = RequestTiming(now - 2_300))))
-        shot("voice_listening")
+        // WP8: the listening bar of a first request (wake word: 5 s) at a few points of its audio time
+        val waiting = ListeningBar(followUp = false, CountdownPhase.WaitingForSpeech, 0, 5_000)
+        for ((name, audio) in listOf("voice_listening" to 0L, "voice_listening_half" to 2_500L, "voice_listening_amber" to 3_600L)) {
+            scene = Screen(
+                name,
+                state(
+                    voice = VoiceUiState(phase = Phase.Listening, request = RequestTiming(now - audio - 300), listening = waiting),
+                    audioMs = audio,
+                ),
+            )
+            shot(name)
+        }
+        scene = Screen(
+            "listening_speech",
+            state(
+                voice = VoiceUiState(
+                    phase = Phase.Listening, request = RequestTiming(now - 4_300),
+                    listening = ListeningBar(false, CountdownPhase.SpeechHeard, 1_800, AssistantLimits.HARD_STOP_MS),
+                ),
+                audioMs = 4_000,
+            ),
+        )
+        shot("voice_listening_speech")
         scene = Screen(
             "thinking",
             state(
@@ -245,11 +280,27 @@ class SatelliteScreenshotTest {
             state(
                 voice = VoiceUiState(
                     phase = Phase.Listening, answer = "testLamp ausschalten? Sag ja oder nein.", askYesNo = true,
-                    conversationShown = true, request = RequestTiming(now - 1_200),
+                    conversationShown = true, request = RequestTiming(now - 2_700),
+                    // WP8: the follow-up listens (8 s), 2.4 s of audio streamed
+                    listening = ListeningBar(followUp = true, CountdownPhase.WaitingForSpeech, 0, 8_000),
                 ),
+                audioMs = 2_400,
             ),
         )
         shot("voice_yes_no")
+        scene = Screen(
+            "yes_no_en",
+            state(
+                language = DisplayLanguage.EN,
+                voice = VoiceUiState(
+                    phase = Phase.Listening, answer = "Switch off the test lamp? Say yes or no.", askYesNo = true,
+                    conversationShown = true, request = RequestTiming(now - 6_700),
+                    listening = ListeningBar(followUp = true, CountdownPhase.WaitingForSpeech, 0, 8_000),
+                ),
+                audioMs = 6_400,
+            ),
+        )
+        shot("voice_yes_no_amber_en")
         scene = Screen("ringing", state(voice = VoiceUiState(phase = Phase.Idle, ringing = true, ringingName = "Tee")))
         shot("voice_ringing")
         scene = Screen("volume", state(voice = VoiceUiState(phase = Phase.Idle, volume = 0.65f, volumeShown = true)))
@@ -279,7 +330,7 @@ class SatelliteScreenshotTest {
             VoiceHistoryEntry(base + 60_000, VoiceTrigger.BUTTON, "Wie wird das Wetter morgen?", "Morgen wird es bewölkt mit Schauern am Nachmittag, bei Höchstwerten um 7 Grad.", 2_600, 2_400, 6_200, 11_200),
             VoiceHistoryEntry(base + 90_000, "ioBroker", "Schalte die Testlampe aus", "testLamp ausschalten? Sag ja oder nein.", 1_800, 1_100, 2_700, 5_600),
             VoiceHistoryEntry(base + 100_000, VoiceTrigger.FOLLOW_UP, "", "", 1_400, null, null, 1_400, cancelled = true, confirmed = true),
-            VoiceHistoryEntry(base + 120_000, VoiceTrigger.BUTTON, "", "", 900, null, null, 900, cancelled = true),
+            VoiceHistoryEntry(base + 120_000, VoiceTrigger.ASSIST, "", "", 900, null, null, 900, cancelled = true),
         )
         runBlocking { for (e in entries) store.add(e, if (e.cancelled && e.confirmed == null) null else ByteArray(3200)) }
         return store
@@ -341,6 +392,7 @@ class SatelliteScreenshotTest {
         fill: ((DisplayCore) -> Unit)? = null,
         voice: VoiceUiState = VoiceUiState(phase = phase),
         timers: Boolean = false,
+        audioMs: Long = 0,
     ): SatelliteState {
         val core = SampleTiles.core(scope)
         fun call(name: String, vararg args: Pair<String, Any?>) =
@@ -376,6 +428,7 @@ class SatelliteScreenshotTest {
             restart = {},
             voiceControls = VoiceControls.None,
             history = VoiceHistoryStore(File(data, "history_screen")),
+            listeningAudio = MutableStateFlow(ListeningAudio(audioMs)),
         )
     }
 

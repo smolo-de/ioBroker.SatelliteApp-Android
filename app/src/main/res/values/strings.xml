@@ -92,6 +92,14 @@
     <string name="label_full_screen">Full screen</string>
     <string name="description_full_screen">Hide the status and navigation bars on the satellite screen. Swipe from the edge to show them.</string>
     <string name="label_voice">Voice &amp; microphone</string>
+    <string name="label_listen_wake_word">Listen for the wake word</string>
+    <string name="description_listen_wake_word">Off: the microphone is only on during a request. Start one with the talk button or the assist key. Saves energy, e.g. on a phone running on battery.</string>
+    <string name="label_offer_assistant">Offer as digital assistant</string>
+    <string name="description_offer_assistant">Android then lists the app as digital assistant app; once chosen there, the assist key (e.g. a long press on home) starts a request. While this app is the digital assistant, the device\'s own assistant (\"Hey Google\") is off.</string>
+    <string name="description_assistant_chosen">This app is the digital assistant.</string>
+    <string name="description_assistant_not_chosen">Not chosen yet: pick ioBroker Satellite as digital assistant app.</string>
+    <string name="description_assistant_choose">Pick ioBroker Satellite as digital assistant app.</string>
+    <string name="label_choose_assistant">Choose</string>
     <string name="label_mic_gain">Microphone gain</string>
     <string name="description_mic_gain">Amplifies the audio sent to the assistant. Raise it if the assistant does not hear you; the wake word is not affected.</string>
     <string name="label_wake_word_sensitivity">Wake word sensitivity</string>

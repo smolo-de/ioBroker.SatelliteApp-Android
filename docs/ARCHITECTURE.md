@@ -403,6 +403,104 @@ System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4       
 - The node name is still derived by `nodeName()` without transliteration ("Küche Tablet" →
   `k-che-tablet-xxxxxx`); changing that would rename existing installs.
 
+### 7.3 Without a wake word: assist key and on-demand microphone (WP7; asked for by the user on 2026-12-11)
+
+Background: Google's "Hey Google" runs on a low-power chip that only the system's own assistant may use. An
+installed app has to keep the microphone open and run the model on the CPU. For a phone on battery the app
+therefore offers a mode without continuous listening. Two independent options, both off by default in effect
+(the first is on = today's behaviour):
+
+- **"Listen for the wake word"** (default on). Off = the microphone is **not captured while the assistant is
+  idle**: no `AudioRecord`, no feature extraction, no model, no microphone indicator of Android. It opens when a
+  request starts and stays open for as long as the assistant is active (listening, thinking, replying, a follow-up
+  question, a ringing timer), so everything that works during an activity today keeps working, including the stop
+  word; it closes when the assistant is idle again. Requests start from the talk ring, the assist key and from
+  ioBroker (announcements with a follow-up). The configured wake words stay configured and are reported to the
+  adapter unchanged; only the detection is off. `microphone_mute` keeps its meaning (nothing at all).
+  The wake lock, the Wi-Fi lock and the connections stay as they are: tiles, announcements and timers must keep
+  working. The saving is the continuous audio processing, not the awake state.
+- **"Offer as digital assistant"** (default off). Enables an activity alias of `MainActivity` with
+  `android.intent.action.ASSIST` (disabled by default, as the home alias), so Android lists the app under
+  *Default apps → Digital assistant app*. The user picks it there (the role cannot be requested by an app; the
+  settings screen opens the system page and shows whether the app holds the role). Then the system's assist
+  trigger (long press on home, the corner swipe, on some devices the power or side key) opens the app and starts
+  a request. Consequence the UI must state: the device's own assistant ("Hey Google") is off while another app
+  is the digital assistant.
+
+An assist launch behaves **as if the wake word had been heard** (same path as the talk ring's start, never a
+cancel), with these rules:
+
+| State when the assist key is pressed | Result |
+|---|---|
+| satellite running, voice session connected, idle | the satellite screen comes to the front, a request starts |
+| listening or thinking | the screen comes to the front; nothing else |
+| replying, or after an error | a new request, as a wake word would start one |
+| a timer rings | the timer is stopped |
+| satellite not running | it is started (the user asked for the assistant; not without the microphone permission); the request starts once the voice session is there, or the normal "no assistant connected" hint stays after 15 s |
+| no voice session | the screen comes to the front with the existing hint; nothing else |
+| microphone muted, or screen locked by the PIN lock | no request, as for the wake word and the talk ring; the screen shows why |
+
+The history names the trigger ("assist key"). No new entity and no protocol change.
+
+**As built (WP7).** `satellite/OnDemandMicrophone.kt` wraps Ava's `VoiceInput` (`OnDemandVoiceInput`, around
+`GainVoiceInput`); the upstream voice files are unchanged. "Active" = the voice layer is busy (`Woken`, an
+announcement, listening, thinking, replying, an error) or a timer rings. The microphone opens on `Woken`, which
+`wakeAssistant()` emits before the wake sound, and closes 1 s after the assistant became idle (a follow-up passes
+through idle). While it is open the wake word is detected as well, as today. The assist launch
+(`satellite/AssistKey.kt`, `MainActivity.onCreate`/`onNewIntent`, handled once when resumed) pops the navigation
+back to the satellite screen and keeps the current page. Both settings are in the group "Voice & microphone".
+
+### 7.4 Listening bar and abort countdown (WP8; asked for by the user on 2026-12-11)
+
+Problem: when the assistant asks back, the question stays on the screen but nothing shows that the microphone is
+open again, and in no phase can the user see when the recording will be given up.
+
+**When the adapter gives up** (ioBroker.assistant 1.19.0, `src/lib/voice/vad.ts` and `esphome.ts`; the device has
+no VAD, the adapter decides, and it counts *audio time*, i.e. the audio the device has streamed):
+
+| Case | Limit |
+|---|---|
+| Nobody starts speaking after a real wake word | `NO_SPEECH_MS` = 5 s |
+| Nobody starts speaking after the talk ring, the assist key or a follow-up question (the device sends no wake word phrase, which the adapter treats as a follow-up) | `NO_SPEECH_FOLLOW_UP_MS` = 8 s |
+| Somebody speaks and does not stop | hard stop after `WAKE_CHIRP_MS` + `maxMs` = 0.6 s + 12 s of audio |
+| Dialog mode of the adapter (the device cannot see it; it looks like a follow-up) | no start limit; hard stop after 30 s of audio per window; a window restarts after 10 s with nothing heard |
+
+The adapter does not send these numbers, so the app mirrors them in **one** place (a constants object that names
+the adapter version and source lines). If the adapter changes them the countdown is off, but nothing breaks.
+
+**Listening bar.** Whenever the device streams the microphone to the adapter (first request, follow-up, dialog),
+the conversation overlay shows a bar along its lower edge, on every layout, also while a question with Ja / Nein
+stays visible:
+
+- It is visibly alive (a running light along the bar, as on an Echo), in the listening colour of the talk ring.
+- Its filled length is the time left until the adapter would give up; it empties towards zero. Beside it the
+  remaining seconds ("noch 4 s") and, as today, the running recording time.
+- **Waiting for speech:** the no-speech limit (5 s after a wake word, 8 s otherwise). The last two seconds are
+  amber.
+- **Speech heard:** the bar refills and now shows what is left of the hard stop. Whether speech has started is
+  estimated on the device from the level of the streamed audio (the adapter's default gate, RMS 250, after the
+  microphone gain); the adapter's own decision is not visible to the device.
+- **Self-correction:** when the countdown reaches zero and the adapter keeps listening, the estimate was wrong (the
+  adapter heard speech, or it is in dialog mode): the bar goes on as "speech heard", or without a countdown when
+  the hard stop has passed too. It never shows a negative or a stuck number.
+- It disappears when the adapter ends the recording (`STT_VAD_END`), aborts it, or the user cancels.
+
+**As built (WP8).** `satellite/ListeningCountdown.kt` holds the limits (`AssistantLimits`), the audio clock and the
+speech estimate (30 ms frames, the adapter's fixed part of the gate: 250, kept above 0.6 x, 200 ms of speech; its
+adaptive noise floor is not mirrored). The start limit counts the skipped 600 ms chirp, the hard stop does not.
+The estimate switches to "speech heard" 1 s after the start limit passed with the adapter still listening, and to
+no countdown 1 s after the hard stop. The audio time lives in its own flow (`SatelliteState.listeningAudio`,
+every 100 ms of audio) and is read while drawing (`ui/voice/ListeningBarView.kt`), so the overlay does not
+recompose for it. A wake word within 30 s of a question also gets 8 s in the adapter; that case is left to the
+self-correction. The "Aufnahme" time beside the countdown is the wall-clock stage time and starts earlier.
+Where the request card would reach into the talk ring of the clock page (a tablet in landscape), the ring and its
+label are not drawn while the card is shown; their space is kept, so the time does not move
+(`talkBlockCovered()` in `ui/satellite/ClockPage.kt`, the card heights in `RequestCardSize`).
+
+The time base is the streamed audio (samples sent), not the wall clock, so it matches the adapter's count. The
+level estimate costs one RMS per streamed chunk and nothing while nothing is streamed; the bar animates only while
+listening (§12).
+
 ## 8. Wake words (WP4)
 
 - Bundle `iobroker`, `hey_bro`, `alisa` (`esphome-va/wakewords`, MIT) next to Ava's models; default active

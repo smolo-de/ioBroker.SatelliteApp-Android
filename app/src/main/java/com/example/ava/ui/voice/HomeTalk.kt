@@ -40,7 +40,7 @@ fun HomeTalk(state: SatelliteState?, size: Dp = 168.dp) {
     val settings by remember(state.settings) { state.settings.getFlow() }.collectAsStateWithLifecycle(DisplaySettings())
     val t = SatelliteStrings.of(settings.displayLanguage).voice
     val block = talkBlock(voice, lock.locked)
-    HomeTalkView(voice.phase, block, ringLabel(voice.phase, block, t), size) { state.voiceControls.talk() }
+    HomeTalkView(voice.phase, block, ringLabel(voice.phase, block, t, voice.wakeWordListening), size) { state.voiceControls.talk() }
 }
 
 /** [HomeTalk] without the state holder (screenshots). */

@@ -3,6 +3,8 @@ package com.example.ava.autostart
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -75,13 +77,11 @@ fun Context.isHomeApp(): Boolean {
 }
 
 /**
- * "Offer as home screen": the launcher alias of MainActivity (`HomeAlias` in the manifest, `HOME` + `DEFAULT`,
- * disabled by default). Enabled, Android asks which home app to use the next time the home button is pressed.
+ * An activity alias of MainActivity in the manifest that is disabled by default and switched by a setting: the
+ * component's enabled state is the setting (no second store). [className] is the alias's full class name.
  */
-object HomeScreenAlias {
-    private const val CLASS_NAME = "com.example.ava.HomeAlias"
-
-    private fun Context.component() = ComponentName(packageName, CLASS_NAME)
+class ComponentAlias(private val className: String) {
+    private fun Context.component() = ComponentName(packageName, className)
 
     fun isEnabled(context: Context): Boolean =
         context.packageManager.getComponentEnabledSetting(context.component()) ==
@@ -95,6 +95,43 @@ object HomeScreenAlias {
             PackageManager.DONT_KILL_APP,
         )
     }
+}
+
+/**
+ * "Offer as home screen": the launcher alias of MainActivity (`HomeAlias` in the manifest, `HOME` + `DEFAULT`,
+ * disabled by default). Enabled, Android asks which home app to use the next time the home button is pressed.
+ */
+val HomeScreenAlias = ComponentAlias("com.example.ava.HomeAlias")
+
+/**
+ * WP7 "Offer as digital assistant": the alias of MainActivity with `ASSIST` + `DEFAULT` (`AssistAlias` in the
+ * manifest, disabled by default). Enabled, Android lists the app under Default apps → Digital assistant app (the
+ * role controller takes every exported activity that handles `ACTION_ASSIST` with the default category); the user
+ * chooses it there (docs/ARCHITECTURE.md §7.3).
+ */
+val AssistAlias = ComponentAlias("com.example.ava.AssistAlias")
+
+/** WP7: whether this app is the digital assistant (holds the `ASSISTANT` role); null = unknown (below API 29). */
+fun Context.isAssistantRoleHeld(): Boolean? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val roles = getSystemService(RoleManager::class.java) ?: return null
+    return roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && roles.isRoleHeld(RoleManager.ROLE_ASSISTANT)
+}
+
+/**
+ * WP7: opens the system page where the user chooses the digital assistant app (an app cannot request that role):
+ * `ACTION_VOICE_INPUT_SETTINGS`, else the default apps. False (logged) when neither exists.
+ */
+fun Context.openAssistantSettings(): Boolean {
+    for (action in listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) {
+        try {
+            startActivity(Intent(action))
+            return true
+        } catch (e: ActivityNotFoundException) {
+            Timber.w("No screen for %s", action)
+        }
+    }
+    return false
 }
 
 private const val AUTOSTART_CHANNEL_ID = "Autostart"
