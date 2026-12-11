@@ -44,6 +44,11 @@ enum class DisplayLanguage(val code: String, val label: String) {
  *   `display_brightness 0` replaces it in `DisplayCore.brightness`; null = never sent (window default)
  * @property recordHistory keep the microphone audio of the last requests in the history (docs/ARCHITECTURE.md §7.1);
  *   off = the history keeps texts and times only. Switched on the history page.
+ * @property nightMode the firmware's `night_mode` switch: the display at [nightBrightness] while nothing happens,
+ *   no wake sound
+ * @property nightBrightness the firmware's `display_night_brightness`, 0..100 %, 0 = dark
+ * @property languageFromAssistant announce the `display_language` select, so ioBroker.assistant sets the display
+ *   language to its voice language on connect (docs/ARCHITECTURE.md §1); read when the satellite starts
  */
 @Serializable
 data class DisplaySettings(
@@ -51,8 +56,14 @@ data class DisplaySettings(
     val experimentalOverlayAsk: Boolean = false,
     val dayBrightness: Int? = null,
     val recordHistory: Boolean = true,
+    val nightMode: Boolean = false,
+    val nightBrightness: Int = 0,
+    val languageFromAssistant: Boolean = false,
 ) {
     val displayLanguage: DisplayLanguage get() = DisplayLanguage.ofCode(language) ?: DisplayLanguage.fromLocale()
+
+    /** The brightness while nothing happens at night, null = night mode off (see [screenLight]). */
+    val nightLevel: Int? get() = if (nightMode) nightBrightness else null
 }
 
 interface DisplaySettingsStore : SettingsStore<DisplaySettings> {
@@ -70,6 +81,18 @@ interface DisplaySettingsStore : SettingsStore<DisplaySettings> {
     /** Keep the recordings of the history (see [DisplaySettings.recordHistory]). */
     val recordHistory: SettingState<Boolean>
         get() = setting(get = { recordHistory }, set = { copy(recordHistory = it) })
+
+    /** Night mode (see [DisplaySettings.nightMode]). */
+    val nightMode: SettingState<Boolean>
+        get() = setting(get = { nightMode }, set = { copy(nightMode = it) })
+
+    /** The night brightness 0..100 (see [DisplaySettings.nightBrightness]). */
+    val nightBrightness: SettingState<Int>
+        get() = setting(get = { nightBrightness }, set = { copy(nightBrightness = it.coerceIn(0, 100)) })
+
+    /** "Take the display language from the assistant" (see [DisplaySettings.languageFromAssistant]). */
+    val languageFromAssistant: SettingState<Boolean>
+        get() = setting(get = { languageFromAssistant }, set = { copy(languageFromAssistant = it) })
 }
 
 @Suppress("unused")

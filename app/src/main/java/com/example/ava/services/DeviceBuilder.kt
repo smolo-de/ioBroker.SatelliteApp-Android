@@ -27,7 +27,15 @@ import com.example.ava.settings.PlayerSettingsStore
 import com.example.ava.settings.VoiceSatelliteSettingsStore
 import com.example.ava.settings.availableStopWords
 import com.example.ava.settings.availableWakeWords
+import com.example.ava.esphome.android.wakeword.checkMicroWakeWordModel
+import com.example.ava.satellite.DisplaySettingsStore
+import com.example.ava.satellite.GainVoiceInput
+import com.example.ava.satellite.VoiceTuningSettingsStore
+import com.example.ava.satellite.withSensitivity
+import com.example.ava.wakewords.external.ExternalWakeWordStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.combine
+import java.io.File
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
 
@@ -36,8 +44,16 @@ class DeviceBuilder @Inject constructor(
     private val satelliteSettingsStore: VoiceSatelliteSettingsStore,
     private val microphoneSettingsStore: MicrophoneSettingsStore,
     private val audioProcessingSettingsStore: AudioProcessingSettingsStore,
-    private val playerSettingsStore: PlayerSettingsStore
+    private val playerSettingsStore: PlayerSettingsStore,
+    private val displaySettingsStore: DisplaySettingsStore,
+    private val voiceTuningSettingsStore: VoiceTuningSettingsStore,
 ) {
+    /** WP4: wake words downloaded from the adapter, in app-private files (survive a restart). */
+    private val externalWakeWords = ExternalWakeWordStore(
+        dir = File(context.filesDir, ExternalWakeWordStore.DIR_NAME),
+        checkModel = ::checkMicroWakeWordModel,
+    )
+
     /** [extraEntities]: entity instances of the device UI (WP4), appended to Ava's. */
     suspend fun buildVoiceSatellite(
         coroutineContext: CoroutineContext,
@@ -62,7 +78,8 @@ class DeviceBuilder @Inject constructor(
             voiceAssistant = VoiceAssistant(
                 coroutineContext = coroutineContext,
                 voiceInput = microphoneSettingsStore.toVoiceInput(),
-                voiceOutput = voiceOutput
+                voiceOutput = voiceOutput,
+                externalWakeWords = externalWakeWords,
             ),
             logger = TimberLogger(),
             entities = listOf(
@@ -78,14 +95,15 @@ class DeviceBuilder @Inject constructor(
                 ),
                 SwitchEntity(
                     key = 1,
-                    name = "Mute Microphone",
-                    objectId = "mute_microphone",
+                    // WP4: the firmware's name and object id (base/core.yaml); key unchanged
+                    name = "Microphone Mute",
+                    objectId = "microphone_mute",
                     getState = microphoneSettingsStore.muted
                 ) { microphoneSettingsStore.muted.set(it) },
                 SwitchEntity(
                     key = 2,
-                    name = "Enable Wake Sound",
-                    objectId = "enable_wake_sound",
+                    name = "Wake sound",
+                    objectId = "wake_sound",
                     getState = playerSettingsStore.enableWakeSound
                 ) { playerSettingsStore.enableWakeSound.set(it) },
                 SwitchEntity(
@@ -98,14 +116,29 @@ class DeviceBuilder @Inject constructor(
         )
     }
 
-    private fun MicrophoneSettingsStore.toVoiceInput() = VoiceInputImpl(
-        microphone = audioProcessingSettingsStore.toMicrophone(),
-        wakeWord = MicroWakeWord(),
-        availableWakeWords = { get().availableWakeWords(context) },
-        availableStopWords = { get().availableStopWords(context) },
-        activeWakeWords = activeWakeWords,
-        activeStopWords = activeStopWords,
-        muted = muted
+    /**
+     * WP4: the bundled and the downloaded wake words with the cutoffs of the sensitivity setting (a change restarts
+     * the microphone, so the detector reloads them), and the microphone gain on the streamed audio.
+     */
+    private fun MicrophoneSettingsStore.toVoiceInput() = GainVoiceInput(
+        inner = VoiceInputImpl(
+            microphone = combine(
+                audioProcessingSettingsStore.toMicrophone(),
+                voiceTuningSettingsStore.sensitivityChanges
+            ) { microphone, _ -> microphone },
+            wakeWord = MicroWakeWord(),
+            availableWakeWords = {
+                val tuning = voiceTuningSettingsStore.get()
+                val bundled = get().availableWakeWords(context)
+                val downloaded = externalWakeWords.stored().filter { d -> bundled.none { it.id == d.id } }
+                (bundled + downloaded).withSensitivity(tuning.sensitivity, tuning.wakeWordThreshold)
+            },
+            availableStopWords = { get().availableStopWords(context) },
+            activeWakeWords = activeWakeWords,
+            activeStopWords = activeStopWords,
+            muted = muted
+        ),
+        gainDb = voiceTuningSettingsStore.micGainDb,
     )
 
     private fun AudioProcessingSettingsStore.toMicrophone() = audioRecordMicrophoneFlow(
@@ -129,7 +162,8 @@ class DeviceBuilder @Inject constructor(
                 AUDIO_CONTENT_TYPE_MUSIC,
                 AudioManager.AUDIOFOCUS_GAIN
             ),
-            enableWakeSound = { enableWakeSound.get() },
+            // WP4: night mode skips the wake sound, as the firmware
+            enableWakeSound = { enableWakeSound.get() && !displaySettingsStore.nightMode.get() },
             wakeSound = { wakeSound.get() },
             timerFinishedSound = { timerFinishedSound.get() },
             repeatTimerFinishedSound = { repeatTimerFinishedSound.get() },

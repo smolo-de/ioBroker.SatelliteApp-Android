@@ -6,10 +6,13 @@ import com.example.ava.esphome.Connected
 import com.example.ava.esphome.Disconnected
 import com.example.ava.esphome.EspHomeState
 import com.example.ava.esphome.voiceassistant.VoiceTimer.Companion.timerFromEvent
+import com.example.ava.wakewords.external.ExternalWakeWordOffer
+import com.example.ava.wakewords.external.ExternalWakeWords
 import com.example.esphomeproto.api.VoiceAssistantAnnounceRequest
 import com.example.esphomeproto.api.VoiceAssistantAudio
 import com.example.esphomeproto.api.VoiceAssistantConfigurationRequest
 import com.example.esphomeproto.api.VoiceAssistantEventResponse
+import com.example.esphomeproto.api.VoiceAssistantExternalWakeWord
 import com.example.esphomeproto.api.VoiceAssistantSetConfiguration
 import com.example.esphomeproto.api.VoiceAssistantTimerEvent
 import com.example.esphomeproto.api.VoiceAssistantTimerEventResponse
@@ -50,6 +53,8 @@ class VoiceAssistant(
     coroutineContext: CoroutineContext,
     val voiceInput: VoiceInput,
     val voiceOutput: VoiceOutput,
+    /** WP4: wake words offered by the client and downloaded on activation; null = none (Ava's behaviour). */
+    private val externalWakeWords: ExternalWakeWords? = null,
 ) : AutoCloseable {
     private val scope = CoroutineScope(
         coroutineContext + Job(coroutineContext.job) + CoroutineName("${this.javaClass.simpleName} Scope")
@@ -136,15 +141,26 @@ class VoiceAssistant(
         resetState(Disconnected)
     }
 
-    /** The answer to [request]; the caller sends it to the client that asked. */
-    @Suppress("UNUSED_PARAMETER")
+    /**
+     * The answer to [request]; the caller sends it to the client that asked. The request's external wake words
+     * replace the remembered offer and are listed after the local ones (a stored one only once).
+     */
     suspend fun configurationResponse(request: VoiceAssistantConfigurationRequest) =
         voiceAssistantConfigurationResponse {
-            availableWakeWords += voiceInput.getAvailableWakeWords().map {
+            externalWakeWords?.offer(request.externalWakeWordsList.map { it.toOffer() })
+            val local = voiceInput.getAvailableWakeWords()
+            availableWakeWords += local.map {
                 voiceAssistantWakeWord {
                     id = it.id
                     wakeWord = it.wakeWord.wake_word
                     trainedLanguages += it.wakeWord.trained_languages.toList()
+                }
+            }
+            externalWakeWords?.offered()?.filter { offer -> local.none { it.id == offer.id } }?.forEach { offer ->
+                availableWakeWords += voiceAssistantWakeWord {
+                    id = offer.id
+                    wakeWord = offer.phrase
+                    trainedLanguages += offer.languages
                 }
             }
             activeWakeWords += voiceInput.activeWakeWords.get()
@@ -156,6 +172,8 @@ class VoiceAssistant(
             is VoiceAssistantConfigurationRequest -> subscription.emit(configurationResponse(message))
 
             is VoiceAssistantSetConfiguration -> {
+                // WP4: an offered external wake word is downloaded first; if one fails, the selection stays
+                if (!installExternalWakeWords(message.activeWakeWordsList)) return
                 val availableWakeWords = voiceInput.getAvailableWakeWords()
                 val activeWakeWords =
                     message.activeWakeWordsList.filter { availableWakeWords.any { wakeWord -> wakeWord.id == it } }
@@ -185,6 +203,20 @@ class VoiceAssistant(
 
             is VoiceAssistantTimerEventResponse -> handleTimerMessage(message)
         }
+    }
+
+    /**
+     * Downloads the requested ids that are offered but not local yet, while this message is handled (as the
+     * firmware does), so the configuration the client asks for next already tells whether it worked.
+     * False = a download or its model failed: the previous selection stays.
+     */
+    private suspend fun installExternalWakeWords(requested: List<String>): Boolean {
+        val external = externalWakeWords ?: return true
+        val local = voiceInput.getAvailableWakeWords().map { it.id }.toSet()
+        val offered = external.offered().map { it.id }.toSet()
+        val failed = requested.filter { it !in local && it in offered }.filterNot { external.install(it) }
+        if (failed.isNotEmpty()) Timber.w("Wake words $failed could not be installed, keeping the selection")
+        return failed.isEmpty()
     }
 
     private suspend fun handleTimerMessage(event: VoiceAssistantTimerEventResponse) {
@@ -394,3 +426,13 @@ class VoiceAssistant(
         voiceOutput.close()
     }
 }
+
+private fun VoiceAssistantExternalWakeWord.toOffer() = ExternalWakeWordOffer(
+    id = id,
+    phrase = wakeWord,
+    languages = trainedLanguagesList.toList(),
+    modelType = modelType,
+    size = modelSize,
+    sha256 = modelHash,
+    url = url,
+)

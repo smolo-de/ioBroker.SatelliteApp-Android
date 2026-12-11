@@ -3,6 +3,7 @@ package com.example.ava.settings
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.datastore.dataStoreFile
+import com.example.ava.wakewords.microphoneDefaults
 import com.example.ava.wakewords.providers.AssetWakeWordProvider
 import com.example.ava.wakewords.providers.DocumentTreeWakeWordProvider
 import dagger.Module
@@ -27,8 +28,6 @@ data class MicrophoneSettings(
     val muted: Boolean = false
 )
 
-private val DEFAULT = MicrophoneSettings()
-
 /**
  * Used to inject a concrete implementation of MicrophoneSettingsStore
  */
@@ -40,7 +39,8 @@ object MicrophoneSettingsModule {
     @Singleton
     fun provideMicrophoneSettingsStore(@ApplicationContext context: Context): MicrophoneSettingsStore =
         object : MicrophoneSettingsStore, SettingsStore<MicrophoneSettings> by SettingsStoreImpl(
-            default = DEFAULT,
+            // WP4: "iobroker" on a fresh install; a stored choice is kept
+            default = microphoneDefaults(context.dataStoreFile(SETTINGS_FILE_NAME).exists()),
             produceFile = { context.dataStoreFile(SETTINGS_FILE_NAME) },
             serializer = MicrophoneSettings.serializer()
         ) {}

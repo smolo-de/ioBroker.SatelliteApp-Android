@@ -2,6 +2,7 @@ package com.example.ava.satellite
 
 import android.content.Context
 import com.example.ava.display.DisplayCore
+import com.example.ava.display.port.ActionCall
 import com.example.ava.display.port.Clock
 import com.example.ava.display.port.KeyValueStore
 import com.example.ava.esphome.EspHomeDevice
@@ -64,10 +65,20 @@ class SatelliteBuilder @Inject constructor(
     private val satelliteSettingsStore: VoiceSatelliteSettingsStore,
     private val displaySettingsStore: DisplaySettingsStore,
     private val playerSettingsStore: PlayerSettingsStore,
+    private val voiceTuningSettingsStore: VoiceTuningSettingsStore,
 ) {
     suspend fun build(coroutineContext: CoroutineContext, restart: () -> Unit): Satellite {
         val voiceEntities = VoiceEntities()
-        val device = deviceBuilder.buildVoiceSatellite(coroutineContext, extraEntities = voiceEntities.all)
+        val settingsEntities = SettingsEntities(
+            displaySettings = displaySettingsStore,
+            voiceTuning = voiceTuningSettingsStore,
+            offerDisplayLanguage = displaySettingsStore.get().languageFromAssistant,
+            restart = restart,
+        )
+        val device = deviceBuilder.buildVoiceSatellite(
+            coroutineContext,
+            extraEntities = voiceEntities.all + settingsEntities.all,
+        )
         // VoiceOutputImpl is also the music player (Ava's media_player entity plays through it)
         val player = device.voiceAssistant.voiceOutput as? MediaPlayer
         val media = if (player == null) SatelliteMedia.None else SatelliteMedia(
@@ -100,6 +111,7 @@ class SatelliteBuilder @Inject constructor(
             ),
             restart = restart,
             voiceEntities = voiceEntities,
+            settingsEntities = settingsEntities,
             media = media,
             history = VoiceHistoryStore(File(context.noBackupFilesDir, VoiceHistoryStore.DIR_NAME)),
         )
@@ -124,6 +136,7 @@ fun wireSatellite(
     info: SatelliteInfo,
     restart: () -> Unit,
     voiceEntities: VoiceEntities = VoiceEntities(),
+    settingsEntities: SettingsEntities? = null,
     media: SatelliteMedia = SatelliteMedia.None,
     history: VoiceHistoryStore? = null,
 ): Satellite {
@@ -137,12 +150,26 @@ fun wireSatellite(
     device.voiceAssistant.wakeWordBlocked = { display.lock.value.locked }
 
     // display_brightness 0 replaces the day value in DisplayCore.brightness: remember the last real one.
-    display.brightness.filterNotNull().filter { it > 0 }.distinctUntilChanged()
+    // (Not distinct: 50, 0, 50 must write 50 again, the day brightness entity may have changed it in between.)
+    display.brightness.filterNotNull().filter { it > 0 }
         .onEach { displaySettings.dayBrightness.set(it) }
         .launchIn(scope)
 
     val voiceAssistant = device.voiceAssistant
     val timers = voiceAssistant.allTimers.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    // the settings entities (WP4): timers, and the day brightness applied as the display_brightness action does
+    val brightnessAction = display.actions.firstOrNull { it.name == "display_brightness" }
+    settingsEntities?.attach(
+        scope = scope,
+        timers = timers,
+        stopRinging = { voiceAssistant.stopTimer() },
+        setDayBrightness = { value ->
+            // as the firmware's number: a screen the adapter darkened stays dark, the value applies when it lights
+            if (display.brightness.value == 0 || brightnessAction == null) displaySettings.dayBrightness.set(value)
+            else brightnessAction.handler(ActionCall(mapOf("brightness" to value)))
+        },
+    )
 
     // the conversation box, the timing and the history (§7.1)
     val recordHistory = displaySettings.getFlow { recordHistory }.stateIn(scope, SharingStarted.Eagerly, true)

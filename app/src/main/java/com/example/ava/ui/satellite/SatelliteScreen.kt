@@ -145,7 +145,9 @@ fun SatelliteScreen(
         touchAwake = false
     }
 
-    val light = screenLight(coreBrightness, settings.dayBrightness, touchAwake || voice.phase.active || voice.ringing)
+    val light = screenLight(
+        coreBrightness, settings.dayBrightness, touchAwake || voice.phase.active || voice.ringing, settings.nightLevel,
+    )
     WindowBrightness(light)
 
     CompositionLocalProvider(LocalSatelliteStrings provides strings, LocalDisplayLanguage provides language) {

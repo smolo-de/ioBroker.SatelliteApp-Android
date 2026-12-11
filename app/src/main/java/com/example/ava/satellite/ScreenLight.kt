@@ -23,10 +23,15 @@ const val WAKE_AFTER_TOUCH_MS = 10_000L
  *   restart, before the adapter sends it again) and while a dark screen is awake
  * @param awake something lights a dark screen now: a touch in the last [WAKE_AFTER_TOUCH_MS], the assistant, a
  *   ringing timer
+ * @param night the night brightness while night mode is on ([DisplaySettings.nightLevel]), null = off. As the
+ *   firmware: while nothing happens the screen is at this level (0 = dark); [awake] lights it at day brightness.
  */
-fun screenLight(core: Int?, day: Int?, awake: Boolean): ScreenLight {
+fun screenLight(core: Int?, day: Int?, awake: Boolean, night: Int? = null): ScreenLight {
     fun dayLight(): ScreenLight = day?.takeIf { it > 0 }?.let { ScreenLight.Level(it.coerceIn(1, 100)) }
         ?: ScreenLight.SystemDefault
+    if (night != null && !awake && (core == null || core > 0)) {
+        return if (night <= 0) ScreenLight.Dark else ScreenLight.Level(night.coerceIn(1, 100))
+    }
     return when {
         core == null -> dayLight()
         core <= 0 -> if (awake) dayLight() else ScreenLight.Dark
