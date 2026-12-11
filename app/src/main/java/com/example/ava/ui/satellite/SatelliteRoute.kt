@@ -23,6 +23,7 @@ import androidx.navigation.NavController
 import com.example.ava.ui.Home
 import com.example.ava.ui.screens.home.HomeScreen
 import com.example.ava.ui.services.ServiceViewModel
+import com.example.ava.ui.voice.VoiceOverlays
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 
@@ -34,7 +35,7 @@ private const val START_GRACE_MS = 2_000L
  * ([SatelliteScreen]). Otherwise Ava's home screen with its start button and permission request, so the user is
  * never left with an empty screen; the device screen takes over as soon as the satellite runs.
  *
- * WP4: pass the voice overlays to [SatelliteScreen] here (`voiceOverlays = { … }`).
+ * The voice overlays of WP4 go into the slot of [SatelliteScreen].
  */
 @Composable
 fun SatelliteRoute(navController: NavController, viewModel: ServiceViewModel = hiltViewModel()) {
@@ -57,7 +58,11 @@ fun SatelliteRoute(navController: NavController, viewModel: ServiceViewModel = h
 
     val current = state
     when {
-        current != null && micAllowed -> SatelliteScreen(current, onOpenApp = { navController.navigate(Home) })
+        current != null && micAllowed -> SatelliteScreen(
+            current,
+            onOpenApp = { navController.navigate(Home) },
+            voiceOverlays = { VoiceOverlays(current) },
+        )
         grace && micAllowed -> Box(Modifier.fillMaxSize().background(Color.Black))
         else -> HomeScreen(navController)
     }

@@ -7,21 +7,25 @@ import com.example.ava.esphome.Disconnected
 import com.example.ava.esphome.EspHomeState
 import com.example.ava.esphome.voiceassistant.VoiceTimer.Companion.timerFromEvent
 import com.example.esphomeproto.api.VoiceAssistantAnnounceRequest
+import com.example.esphomeproto.api.VoiceAssistantAudio
 import com.example.esphomeproto.api.VoiceAssistantConfigurationRequest
 import com.example.esphomeproto.api.VoiceAssistantEventResponse
 import com.example.esphomeproto.api.VoiceAssistantSetConfiguration
 import com.example.esphomeproto.api.VoiceAssistantTimerEvent
 import com.example.esphomeproto.api.VoiceAssistantTimerEventResponse
 import com.example.esphomeproto.api.voiceAssistantConfigurationResponse
+import com.example.esphomeproto.api.voiceAssistantRequest
 import com.example.esphomeproto.api.voiceAssistantWakeWord
 import com.google.protobuf.MessageLite
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -54,6 +58,16 @@ class VoiceAssistant(
     private val subscription = MutableSharedFlow<MessageLite>()
     private val _state = MutableStateFlow<EspHomeState>(Disconnected)
     val state = _state.asStateFlow()
+
+    // WP4: what happens, in order, for the device UI (VoiceActivity). Buffered and never suspending, so a slow
+    // reader cannot hold up the pipeline; the buffer covers many seconds of microphone audio.
+    private val _activity = MutableSharedFlow<VoiceActivity>(
+        extraBufferCapacity = 1024,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+
+    /** What happens in the voice layer, in order (see [VoiceActivity]); no replay. */
+    val activity: SharedFlow<VoiceActivity> = _activity.asSharedFlow()
 
     private var pipeline: VoicePipeline? = null
     private var announcement: Announcement? = null
@@ -91,6 +105,15 @@ class VoiceAssistant(
 
     fun stopTimer() {
         doStopTimer()
+    }
+
+    /**
+     * Stops whatever runs now at once, also while the microphone streams (unlike [stopAssistant], which the stop
+     * word uses and which leaves a listening pipeline alone): the talk button, "Abbrechen" and the Ja/Nein buttons
+     * of the device UI, as `voice_assistant.stop` of the firmware.
+     */
+    fun cancelAssistant() {
+        scope.launch { doCancelAssistant() }
     }
 
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -149,11 +172,16 @@ class VoiceAssistant(
             is VoiceAssistantAnnounceRequest -> handleAnnouncement(
                 startConversation = message.startConversation,
                 mediaId = message.mediaId,
-                preannounceId = message.preannounceMediaId
+                preannounceId = message.preannounceMediaId,
+                text = message.text
             )
 
-            is VoiceAssistantEventResponse ->
+            is VoiceAssistantEventResponse -> {
+                _activity.tryEmit(
+                    VoiceActivity.Event(message.eventType, message.dataList.associate { it.name to it.value })
+                )
                 pipeline?.handleEvent(message) ?: Timber.w("No pipeline to handle event: $message")
+            }
 
             is VoiceAssistantTimerEventResponse -> handleTimerMessage(message)
         }
@@ -193,14 +221,16 @@ class VoiceAssistant(
     private suspend fun handleAnnouncement(
         startConversation: Boolean,
         mediaId: String,
-        preannounceId: String
+        preannounceId: String,
+        text: String = ""
     ) {
         resetState()
+        _activity.tryEmit(VoiceActivity.Announcement(text, startConversation))
         announcement = Announcement(
             scope = scope,
             voiceOutput = voiceOutput,
-            sendMessage = { subscription.emit(it) },
-            stateChanged = { _state.value = it },
+            sendMessage = ::send,
+            stateChanged = ::setState,
             ended = { onTtsFinished(it) }
         ).apply {
             voiceOutput.duck()
@@ -254,6 +284,7 @@ class VoiceAssistant(
 
         Timber.d("Wake assistant")
         resetState()
+        _activity.tryEmit(VoiceActivity.Woken(wakeWordPhrase, isContinueConversation))
         pipeline = createPipeline()
         if (!isContinueConversation) {
             voiceOutput.duck()
@@ -269,12 +300,12 @@ class VoiceAssistant(
     private fun createPipeline() = VoicePipeline(
         scope = scope,
         voiceOutput = voiceOutput,
-        sendMessage = { subscription.emit(it) },
+        sendMessage = ::send,
         listeningChanged = {
             if (it) voiceOutput.duck()
             voiceInput.isStreaming = it
         },
-        stateChanged = { _state.value = it },
+        stateChanged = ::setState,
         ended = { onTtsFinished(it) }
     )
 
@@ -285,8 +316,32 @@ class VoiceAssistant(
         val state = _state.value
         if (state is Connected || state is Listening) return
         Timber.d("Stop assistant")
+        _activity.tryEmit(VoiceActivity.Cancelled)
         resetState()
         voiceOutput.unDuck()
+    }
+
+    private suspend fun doCancelAssistant() {
+        val state = _state.value
+        if (state is Connected || state is Disconnected) return
+        Timber.d("Cancel assistant")
+        _activity.tryEmit(VoiceActivity.Cancelled)
+        // A run asked for but not yet started by the adapter: tell it, or it keeps waiting for audio.
+        val unanswered = pipeline?.waitingForRun == true
+        resetState()
+        if (unanswered) send(voiceAssistantRequest { start = false })
+        voiceOutput.unDuck()
+    }
+
+    private fun setState(state: EspHomeState) {
+        _state.value = state
+        _activity.tryEmit(VoiceActivity.StateChanged(state))
+    }
+
+    /** Every message to the voice session; the microphone audio also goes to [activity]. */
+    private suspend fun send(message: MessageLite) {
+        if (message is VoiceAssistantAudio) _activity.tryEmit(VoiceActivity.MicAudio(message.data))
+        subscription.emit(message)
     }
 
     private fun doStopTimer() {
@@ -331,7 +386,7 @@ class VoiceAssistant(
         _ringingTimer.update { null }
         voiceInput.isStreaming = false
         voiceOutput.stopTTS()
-        _state.value = newState
+        setState(newState)
     }
 
     override fun close() {

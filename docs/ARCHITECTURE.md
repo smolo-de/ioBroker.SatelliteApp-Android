@@ -19,7 +19,7 @@ The user adds the phone/tablet in both adapters with its IP and port 6053. Nothi
 | Tiles | Native emulation of the ESP tile protocol (`docs/TILES.md` of the firmware). The app appears under *Satellites* in satellite-display, not under *Tablets*. |
 | Target devices | Wall tablet and phone: one responsive layout, landscape and portrait. |
 | Transport security | Plain-text native API, no Noise, as the ready-made Waveshare firmware. LAN only. |
-| Languages of the device UI | Deutsch, English, Русский, chosen by the `display_language` entity (the adapter sets it). |
+| Languages | The whole UI (satellite screen and Ava's screens) in Deutsch and English. Default = the system language (German system → Deutsch, every other → English); switchable in the app settings: System / Deutsch / English (user decision 2026-12-11). The adapter must not override this silently: the `display_language` entity is only announced when the setting "take the display language from the assistant" is on (default off). Русский stays in the string table but is not offered for now. |
 
 ## 2. Reference sources
 

@@ -66,4 +66,13 @@ object UiIcons {
     const val INFORMATION = "information"       // overlay severities (satellite-display www/app.js)
     const val ALERT = "alert"
     const val ALERT_OCTAGON = "alert-octagon"
+    // voice UI (WP4)
+    const val HISTORY = "history"               // F02DA, the history page
+    const val ARROW_LEFT = "arrow-left"         // F004D
+    const val DELETE = "delete"                 // F01B4
+    const val PLAY = "play"                     // F040A, now playing
+    const val PAUSE = "pause"                   // F03E4
+    const val STOP = "stop"                     // F04DB
+    const val VOLUME_MINUS = "volume-minus"     // F075E
+    const val VOLUME_PLUS = "volume-plus"       // F075D
 }

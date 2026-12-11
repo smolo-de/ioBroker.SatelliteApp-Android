@@ -24,8 +24,7 @@ data class SatelliteInfo(
  * The one source of the device UI (docs/ARCHITECTURE.md §6.4): owned by `VoiceSatelliteService`, exposed through
  * its binder as `satelliteState`, created and dropped with the satellite.
  *
- * Extension points for WP4: [voice] (fill the other fields of [VoiceUiState]), and new members here (keep them
- * flows or plain functions so that the UI stays a pure reader).
+ * Keep new members flows or plain functions so that the UI stays a pure reader.
  *
  * @property display tiles, lock, adapter overlay, brightness; UI intents go straight to it
  * @property clock the clock of [display] (`LockState.waitUntilMs` is on it)
@@ -34,6 +33,8 @@ data class SatelliteInfo(
  * @property sessions the connected API clients
  * @property settings display language, experimental overlay_ask, the remembered day brightness
  * @property restart stops and starts the satellite service (the "restart" of the system page)
+ * @property voiceControls the talk ring, Abbrechen, Ja / Nein, the ringing screen, the now-playing bar (WP4)
+ * @property history the last requests (§7.1); null = none kept
  */
 class SatelliteState(
     val display: DisplayCore,
@@ -44,6 +45,8 @@ class SatelliteState(
     val settings: DisplaySettingsStore,
     val info: SatelliteInfo,
     val restart: () -> Unit,
+    val voiceControls: VoiceControls = VoiceControls.None,
+    val history: VoiceHistoryStore? = null,
 )
 
 /** The IPv4 addresses of the device (Wi-Fi, Ethernet), site-local first; empty when there is no network. */

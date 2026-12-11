@@ -42,12 +42,15 @@ enum class DisplayLanguage(val code: String, val label: String) {
  *   satellite starts
  * @property dayBrightness the last day brightness 5..100 the adapter sent with `display_brightness`, kept because
  *   `display_brightness 0` replaces it in `DisplayCore.brightness`; null = never sent (window default)
+ * @property recordHistory keep the microphone audio of the last requests in the history (docs/ARCHITECTURE.md §7.1);
+ *   off = the history keeps texts and times only. Switched on the history page.
  */
 @Serializable
 data class DisplaySettings(
     val language: String? = null,
     val experimentalOverlayAsk: Boolean = false,
     val dayBrightness: Int? = null,
+    val recordHistory: Boolean = true,
 ) {
     val displayLanguage: DisplayLanguage get() = DisplayLanguage.ofCode(language) ?: DisplayLanguage.fromLocale()
 }
@@ -63,6 +66,10 @@ interface DisplaySettingsStore : SettingsStore<DisplaySettings> {
     /** The remembered day brightness (see [DisplaySettings.dayBrightness]). */
     val dayBrightness: SettingState<Int?>
         get() = setting(get = { dayBrightness }, set = { copy(dayBrightness = it) })
+
+    /** Keep the recordings of the history (see [DisplaySettings.recordHistory]). */
+    val recordHistory: SettingState<Boolean>
+        get() = setting(get = { recordHistory }, set = { copy(recordHistory = it) })
 }
 
 @Suppress("unused")

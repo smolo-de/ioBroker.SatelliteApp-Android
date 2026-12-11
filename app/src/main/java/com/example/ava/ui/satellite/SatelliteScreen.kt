@@ -38,9 +38,13 @@ import com.example.ava.satellite.localIpv4Addresses
 import com.example.ava.satellite.screenLight
 import com.example.ava.ui.tiles.TileGrid
 import com.example.ava.ui.tiles.tileActions
+import com.example.ava.ui.voice.HistoryPage
+import com.example.ava.ui.voice.clockTimersLine
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import kotlin.time.Clock as WallClock
 
 /** Without a touch for this long every page but the clock goes back to the clock (base/display.yaml). */
 const val BACK_TO_CLOCK_MS = 60_000L
@@ -56,8 +60,9 @@ fun satellitePages(board: TileBoard): List<Int> = listOf(PAGE_SYSTEM, PAGE_CLOCK
  * The device screen (docs/ARCHITECTURE.md §7): `System ◀ Clock ▶ Tiles 1…4` with the status icon of the assistant,
  * the adapter overlay, the lock keypad and the brightness scrim on top.
  *
- * Layers, bottom to top: pages · status icon · lock keypad · adapter overlay · [voiceOverlays] · restart question ·
- * dark scrim.
+ * Layers, bottom to top: pages · status icon · history page · lock keypad · adapter overlay · [voiceOverlays] ·
+ * restart question · dark scrim. The clock page carries the talk ring, the running timers and the now-playing bar
+ * (WP4); its history icon opens the history page (not while locked).
  *
  * @param state the holder of the satellite service (§6.4)
  * @param onOpenApp the gear and "App settings": Ava's home screen (with its settings)
@@ -83,6 +88,9 @@ fun SatelliteScreen(
     val coreBrightness by display.brightness.collectAsStateWithLifecycle()
     val voice by state.voice.collectAsStateWithLifecycle()
     val sessions by state.sessions.collectAsStateWithLifecycle()
+    val timers by state.timers.collectAsStateWithLifecycle()
+    val historyEntries by (state.history?.entries ?: remember { MutableStateFlow(emptyList()) })
+        .collectAsStateWithLifecycle()
     val settings by state.settings.getFlow().collectAsStateWithLifecycle(DisplaySettings())
     val language = settings.displayLanguage
     val strings = SatelliteStrings.of(language)
@@ -92,6 +100,7 @@ fun SatelliteScreen(
     var touchAwake by remember { mutableStateOf(true) }
     var keypadOpen by remember { mutableStateOf(false) }
     var askRestart by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
 
     val pages = satellitePages(board)
     val pagerState = rememberPagerState(initialPage = pages.indexOf(PAGE_CLOCK)) { pages.size }
@@ -114,6 +123,13 @@ fun SatelliteScreen(
     LaunchedEffect(lock.locked, shownPage) {
         if (lock.locked && shownPage != PAGE_CLOCK) showPage(PAGE_CLOCK)
         if (!lock.locked) keypadOpen = false
+        if (lock.locked) historyOpen = false
+    }
+    // the history page goes back to the clock like any page
+    LaunchedEffect(lastTouch, historyOpen) {
+        if (!historyOpen) return@LaunchedEffect
+        delay((BACK_TO_CLOCK_MS - (state.clock.nowMs() - lastTouch)).coerceAtLeast(0))
+        historyOpen = false
     }
     // a minute without a touch: back to the clock, by itself (mode 1 of the lock locks here)
     LaunchedEffect(lastTouch, shownPage) {
@@ -167,6 +183,12 @@ fun SatelliteScreen(
                             onGear = onOpenApp,
                             onLockNow = { display.lockNow() },
                             onLockedTouch = { keypadOpen = true },
+                            voice = voice,
+                            // read time: the timers count down with the clock
+                            timersLine = remember(timers, time) { clockTimersLine(timers, WallClock.System.now()) },
+                            onTalk = { state.voiceControls.talk() },
+                            onHistory = if (state.history != null) ({ historyOpen = true }) else null,
+                            controls = state.voiceControls,
                         )
                         PAGE_SYSTEM -> SystemPage(
                             system = SystemInfo(
@@ -191,6 +213,17 @@ fun SatelliteScreen(
                     }
                 }
                 StatusIcon(voice.phase, showIdle = shownPage == PAGE_CLOCK || shownPage == PAGE_SYSTEM)
+                val history = state.history
+                if (historyOpen && history != null && !lock.locked) {
+                    HistoryPage(
+                        entries = historyEntries,
+                        keepAudio = settings.recordHistory,
+                        audioFile = { history.audioFile(it) },
+                        onKeepAudio = { scope.launch { state.settings.recordHistory.set(it) } },
+                        onClear = { scope.launch { history.clear() } },
+                        onClose = { historyOpen = false },
+                    )
+                }
                 if (keypadOpen && lock.locked) {
                     LockKeypad(
                         lock = lock,

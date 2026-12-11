@@ -14,6 +14,7 @@ import com.example.ava.esphome.android.logger.TimberLogger
 import com.example.ava.esphome.android.mediaplayer.media3MediaPlayer
 import com.example.ava.esphome.android.microphone.audioRecordMicrophoneFlow
 import com.example.ava.esphome.android.wakeword.MicroWakeWord
+import com.example.ava.esphome.entities.Entity
 import com.example.ava.esphome.entities.MediaPlayerEntity
 import com.example.ava.esphome.entities.SwitchEntity
 import com.example.ava.esphome.voiceassistant.VoiceAssistant
@@ -37,7 +38,11 @@ class DeviceBuilder @Inject constructor(
     private val audioProcessingSettingsStore: AudioProcessingSettingsStore,
     private val playerSettingsStore: PlayerSettingsStore
 ) {
-    suspend fun buildVoiceSatellite(coroutineContext: CoroutineContext): EspHomeDevice {
+    /** [extraEntities]: entity instances of the device UI (WP4), appended to Ava's. */
+    suspend fun buildVoiceSatellite(
+        coroutineContext: CoroutineContext,
+        extraEntities: List<Entity> = emptyList()
+    ): EspHomeDevice {
         val satelliteSettings = satelliteSettingsStore.get()
         // Need a reference to voiceOutput as it needs to be passed to
         // both the VoiceAssistant and MediaPlayerEntity
@@ -89,7 +94,7 @@ class DeviceBuilder @Inject constructor(
                     objectId = "repeat_timer_sound",
                     getState = playerSettingsStore.repeatTimerFinishedSound
                 ) { playerSettingsStore.repeatTimerFinishedSound.set(it) }
-            )
+            ) + extraEntities
         )
     }
 

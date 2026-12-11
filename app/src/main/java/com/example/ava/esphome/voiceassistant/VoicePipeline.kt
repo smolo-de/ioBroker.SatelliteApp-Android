@@ -32,6 +32,10 @@ class VoicePipeline(
     private var isRunning = false
     private var ttsStreamUrl: String? = null
     private var ttsPlayed = false
+    private var startSent = false
+
+    /** The run was asked for ([start]) but the adapter has not started it yet (no RUN_START). */
+    val waitingForRun get() = startSent && !isRunning
 
     private var _state: EspHomeState = Listening
     val state get() = _state
@@ -43,6 +47,7 @@ class VoicePipeline(
     suspend fun start(wakeWordPhrase: String = "") {
         stateChanged(state)
         listeningChanged(state == Listening)
+        startSent = true
         sendMessage(voiceAssistantRequest {
             start = true
             this.wakeWordPhrase = wakeWordPhrase

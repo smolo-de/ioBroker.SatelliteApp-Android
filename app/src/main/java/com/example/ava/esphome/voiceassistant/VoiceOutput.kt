@@ -1,6 +1,9 @@
 package com.example.ava.esphome.voiceassistant
 
 import com.example.ava.esphome.mediaplayer.MediaPlayer
+import com.example.esphomeproto.api.MediaPlayerState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 interface VoiceOutput : AutoCloseable {
     /**
@@ -47,7 +50,15 @@ interface VoiceOutput : AutoCloseable {
      * Stops any currently playing response or sound.
      */
     fun stopTTS()
+
+    /**
+     * The state of the player of replies, announcements and sounds (not the music), for the timing of a request
+     * on the device UI (WP4). Implementations without one stay idle.
+     */
+    val replyState: StateFlow<MediaPlayerState> get() = IdleReplyState
 }
+
+private val IdleReplyState: StateFlow<MediaPlayerState> = MutableStateFlow(MediaPlayerState.MEDIA_PLAYER_STATE_IDLE)
 
 class VoiceOutputImpl(
     private val ttsPlayer: MediaPlayer,
@@ -137,6 +148,8 @@ class VoiceOutputImpl(
     override fun stopTTS() {
         ttsPlayer.stop()
     }
+
+    override val replyState: StateFlow<MediaPlayerState> get() = ttsPlayer.state
 
     override fun close() {
         (ttsPlayer as? AutoCloseable)?.close()

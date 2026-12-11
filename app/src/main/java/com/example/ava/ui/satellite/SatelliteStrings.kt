@@ -2,6 +2,7 @@ package com.example.ava.ui.satellite
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.ava.satellite.DisplayLanguage
+import com.example.ava.ui.voice.VoiceStrings
 import java.time.LocalDate
 
 /**
@@ -32,6 +33,8 @@ data class SatelliteStrings(
     val startTitle: String,
     val startText: String,
     val startButton: String,
+    /** The texts of the voice UI (WP4); Русский has the English ones for now. */
+    val voice: VoiceStrings = VoiceStrings.EN,
 ) {
     fun lockout(seconds: Int) = lockout.replace("%d", seconds.toString())
 
@@ -73,6 +76,7 @@ data class SatelliteStrings(
             startTitle = "Satellit läuft nicht",
             startText = "Starte den Satelliten und erlaube das Mikrofon, dann erscheint hier die Uhr.",
             startButton = "Zum Start",
+            voice = VoiceStrings.DE,
         )
 
         val EN = SatelliteStrings(
