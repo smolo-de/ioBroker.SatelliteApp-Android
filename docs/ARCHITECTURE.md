@@ -1,0 +1,371 @@
+# Architecture: Android satellite for ioBroker.assistant + ioBroker.satellite-display
+
+This app is a fork of [Ava](https://github.com/brownard/Ava) (Apache-2.0). Ava is an ESPHome voice
+satellite for Home Assistant. The fork turns it into a drop-in equivalent of the
+*Waveshare ESP32-S3-AUDIO voice satellite with touch display* for ioBroker:
+
+- **ioBroker.assistant** dials the app on TCP 6053 and drives voice (wake word on the device, STT/TTS in
+  the adapter), exactly as it does with the ESP board.
+- **ioBroker.satellite-display** dials the same port on a *second* connection and drives the tile pages
+  through the `tile_*` actions, exactly as it does with the ESP board.
+
+The user adds the phone/tablet in both adapters with its IP and port 6053. Nothing else.
+
+## 1. Decisions (fixed)
+
+| Topic | Decision |
+|---|---|
+| Code base | Fork of Ava. Kotlin package names (`com.example.ava…`) stay, so `upstream` can still be merged. Only `applicationId` and the app label change. |
+| Tiles | Native emulation of the ESP tile protocol (`docs/TILES.md` of the firmware). The app appears under *Satellites* in satellite-display, not under *Tablets*. |
+| Target devices | Wall tablet and phone: one responsive layout, landscape and portrait. |
+| Transport security | Plain-text native API, no Noise, as the ready-made Waveshare firmware. LAN only. |
+| Languages of the device UI | Deutsch, English, Русский, chosen by the `display_language` entity (the adapter sets it). |
+
+## 2. Reference sources
+
+Cloned for this work (read-only reference, never copy code whose licence does not allow it):
+
+| What | Repo @ commit | Local path |
+|---|---|---|
+| Adapter, voice side | `ioBroker/ioBroker.assistant` @ `88807e7` (v1.19.0) | `<REF>/assistant` |
+| Adapter, display side | `sadam6752-tech/ioBroker.satellite-display` @ `7d9490b` (0.5.0) | `<REF>/satellite-display` |
+| ESP firmware (the device we emulate) | `sadam6752-tech/esphome-waveshare-esp32-s3-audio-va` @ `3a787d4` (2.6.5), MIT | `<REF>/esphome-va` |
+
+`<REF>` = any folder that holds the three clones side by side (it is the `SAT_REF_DIR` of the interop test).
+
+The files that define the contract:
+
+- `assistant/src/lib/voice/esphome.ts` – what the adapter sends and expects (handshake, pipeline, announce, timers,
+  wake word config, entities). `esphomeEntities.ts` – entity kinds it mirrors. `wakeWords.ts` – external wake words.
+  `replyFormat.ts` – which codec the reply is served in. `test/integration/esphome.test.js` – a **fake device in JS**
+  the adapter is tested against: the most precise statement of device behaviour.
+- `satellite-display/lib/satellite.js` – the display link (uses `@2colors/esphome-native-api` `Connection`).
+  `main.js` – which actions it calls and when. `lib/screens.js` – overlays. `lib/layout.js` – sizes/types.
+  `www/app.js`, `www/icons.js` – a JS renderer of every tile type (layout reference, MDI path data).
+- `esphome-va/docs/TILES.md` – the tile protocol. `base/display.yaml` – the device UI and all `api: actions`.
+  `components/tiles/tiles.cpp` – the reference renderer. `base/core.yaml` – voice, entities, wake word, timers.
+  `wakewords/*.tflite|json` – the ioBroker wake words (MIT).
+
+## 3. System context
+
+```
+                          TCP 6053, ESPHome native API (plain text, protobuf)
+ ┌────────────────────┐  conn A: voice + entities      ┌───────────────────────────────────────┐
+ │ ioBroker.assistant │ ─────────────────────────────▶ │ Android app                            │
+ │  STT / LLM / TTS   │ ◀── HTTP GET reply audio ───── │  Server (multi client)                 │
+ │  media server :8099│                                │   ├─ EspHomeDevice (sessions, routing) │
+ └────────────────────┘                                │   ├─ VoiceAssistant (Ava)              │
+ ┌────────────────────┐  conn B: tile_* actions        │   │    mic → microWakeWord → pipeline  │
+ │ satellite-display  │ ─────────────────────────────▶ │   ├─ Entities (controls.*)             │
+ │  states → tiles    │ ◀── esphome.tile_input events ─│   ├─ ServiceRegistry (user actions)    │
+ └────────────────────┘                                │   └─ :display (tiles, lock, overlays)  │
+                         mDNS _esphomelib._tcp         │  Compose UI: clock · tiles · voice     │
+                                                       └───────────────────────────────────────┘
+```
+
+## 4. Gaps in Ava that this fork closes
+
+Verified in the Ava source at `2c76f51`:
+
+1. **One client only.** `ServerImpl` keeps a single connection and serves accepted sockets one after the other
+   (`flatMapConcat`). A second client (satellite-display, or the discovery probe of assistant) is never served
+   while the first is connected. → multi-client server with per-client sessions (§6.1).
+2. **`SubscribeStatesRequest` (id 20) is ignored.** Ava starts sending entity states on
+   `SubscribeHomeAssistantStatesRequest` (id 38), which only Home Assistant sends. ioBroker.assistant sends id 20.
+3. **No answer to `AuthenticationRequest` (id 3).** ioBroker.assistant sends it in plain-text mode;
+   `@2colors/esphome-native-api` (satellite-display) waits for the response before it reports `authorized`
+   (verify in the library source). → always answer `AuthenticationResponse{invalid_password=false}`.
+4. **No `GetTimeRequest`/`GetTimeResponse`** handling needed on the device side (Android has a clock), but an
+   unsolicited `GetTimeResponse` must be ignored quietly.
+5. **No user-defined actions** (`ListEntitiesServicesResponse`, `ExecuteServiceRequest`) and **no events**
+   (`SubscribeHomeassistantServicesRequest`, `HomeassistantActionRequest{is_event}`).
+6. **Entity kinds:** only switch and media player. Needed: number, select, text, button, event, sensor, text sensor.
+7. **External wake words** (`VoiceAssistantConfigurationRequest.external_wake_words`, download on activation) are
+   not implemented.
+8. **No device UI:** no clock, no tiles, no conversation screen, no Yes/No, no ringing screen.
+
+## 5. Modules
+
+| Module | Kind | Content | Owner |
+|---|---|---|---|
+| `:esphomeproto` | JVM | protobuf + framing (unchanged) | upstream |
+| `:microfeatures` | Android/NDK | audio features for microWakeWord (unchanged) | upstream |
+| `:display` | **pure JVM** (new) | tile model + store, action specs, input → events, screen lock, overlays. No Android, no protobuf. | WP2 |
+| `:app` | Android | server, device, entities, services, voice, wake words, Compose UI, settings | WP1, WP3, WP4, WP5 |
+
+`:app` packages (under `com.example.ava`):
+
+```
+server/            multi-client server                                   WP1
+esphome/           EspHomeDevice, sessions, routing                      WP1
+esphome/entities/  + Number, Select, Text, Button, Event, Sensor…        WP1 (classes), WP4 (instances)
+esphome/services/  UserService, ServiceRegistry, HomeAssistantEvents     WP1
+satellite/         glue: :display ⇄ ServiceRegistry/Events, SatelliteState holder  WP3
+ui/satellite/      SatelliteScreen: pager clock/system/tiles, overlays host        WP3
+ui/tiles/          Compose renderers of the 12 tile types, icons                   WP3
+ui/voice/          listening / thinking / answer / Yes-No / ringing / volume       WP4
+wakewords/         + ioBroker models, external wake word provider                  WP4
+```
+
+## 6. Contracts
+
+### 6.1 Server and sessions (`:app`, WP1)
+
+```kotlin
+@JvmInline value class ClientId(val value: Int)
+
+sealed interface ServerEvent
+data class ClientConnected(val client: ClientId) : ServerEvent
+data class ClientDisconnected(val client: ClientId) : ServerEvent
+data class ClientMessage(val client: ClientId, val message: MessageLite) : ServerEvent
+
+interface Server : AutoCloseable {
+    val clients: StateFlow<Set<ClientId>>
+    /** Accepts any number of clients and serves them concurrently. Per client, order is preserved. */
+    fun start(port: Int = DEFAULT_SERVER_PORT): Flow<ServerEvent>
+    suspend fun send(client: ClientId, message: MessageLite)
+    fun disconnect(client: ClientId)
+}
+```
+
+`EspHomeDevice` keeps one `ClientSession` per client: `clientInfo` (from `HelloRequest`), `statesSubscribed`,
+`eventsSubscribed`, `voiceSubscribed`, `logLevel`. Routing:
+
+| Outgoing | Goes to |
+|---|---|
+| Replies (`HelloResponse`, `DeviceInfoResponse`, entity list, `PingResponse` …) | the requesting client only |
+| Entity state | every session with `statesSubscribed`. On subscribing, that client first gets the **current** state of every entity. |
+| `HomeassistantActionRequest` events | every session with `eventsSubscribed` |
+| Voice assistant messages (`VoiceAssistantRequest`, `…Audio`, `…AnnounceFinished`) | the **voice session** only |
+| `VoiceAssistantConfigurationResponse` | the client that asked |
+| Log lines | sessions with a log level |
+
+The **voice session** is the latest client that sent `SubscribeVoiceAssistantRequest{subscribe=true}`.
+`VoiceAssistant.onConnected()` fires when a voice session appears, `onDisconnected()` when it unsubscribes or
+drops; other clients coming and going never touch the voice pipeline. Voice messages from a non-voice session are
+ignored. A disconnecting client never disturbs another one.
+
+`EspHomeDevice.state` keeps its meaning for the UI (Connected = a voice session exists). New:
+`val sessions: StateFlow<List<SessionInfo>>` (`clientInfo`, flags) for the system page.
+
+`DeviceInfoResponse`: `name` = `<slug>-<last 6 hex of mac>`, `friendly_name`, `mac_address` (the stable
+pseudo-MAC Ava already persists), `model` = Android model, `manufacturer` = Android manufacturer,
+`esphome_version` = a current release string, `project_name`/`project_version` = app id / app version,
+voice feature flags as Ava (`VOICE_ASSISTANT | API_AUDIO | TIMERS | ANNOUNCE | START_CONVERSATION`).
+
+### 6.2 User actions and events (`:app`, WP1)
+
+```kotlin
+enum class ArgType { BOOL, INT, FLOAT, STRING, BOOL_ARRAY, INT_ARRAY, FLOAT_ARRAY, STRING_ARRAY }
+data class ServiceArg(val name: String, val type: ArgType)
+/** Typed access to the arguments of one call; a missing argument yields the type's zero value. */
+class ServiceCall { fun bool(n: String): Boolean; fun int(n: String): Int; fun float(n: String): Float
+                    fun string(n: String): String; fun floats(n: String): List<Float>; /* … arrays */ }
+class UserService(val name: String, val args: List<ServiceArg>, val handler: suspend (ServiceCall) -> Unit)
+
+interface ServiceRegistry {            // announces in ListEntities, dispatches ExecuteServiceRequest by key
+    fun register(service: UserService) // key = ESPHome's fnv1 hash of the name; registration before start()
+}
+interface HomeAssistantEvents {        // HomeassistantActionRequest{service=event, is_event=true, data}
+    suspend fun fire(event: String, data: Map<String, String>)
+}
+```
+
+A handler that throws is logged; the connection stays up. Unknown keys are ignored.
+
+### 6.3 Display core (`:display`, pure JVM, WP2)
+
+`:display` has its own ports, so it compiles and tests without `:app`. `:app` adapts them (WP3, ~30 lines).
+
+```kotlin
+package com.example.ava.display.port
+enum class ArgType { BOOL, INT, FLOAT, STRING, BOOL_ARRAY, INT_ARRAY, FLOAT_ARRAY, STRING_ARRAY }
+data class ActionArg(val name: String, val type: ArgType)
+class ActionCall(values: Map<String, Any?>)       // bool/int/float/string/floats/strings getters, zero defaults
+data class ActionSpec(val name: String, val args: List<ActionArg>, val handler: (ActionCall) -> Unit)
+fun interface EventEmitter { fun emit(event: String, data: Map<String, String>) }
+interface Clock { fun nowMs(): Long }              // injectable for tests
+interface KeyValueStore { fun get(key: String): String?; fun put(key: String, value: String?) }  // lock persistence
+```
+
+```kotlin
+package com.example.ava.display
+
+class DisplayCore(emitter: EventEmitter, clock: Clock, store: KeyValueStore, scope: CoroutineScope) {
+    val actions: List<ActionSpec>               // every action the device offers, in firmware argument order
+    val board: StateFlow<TileBoard>             // immutable snapshot, pages 1..4, slots 0..7
+    val lock: StateFlow<LockState>              // enabled, locked, pinLength, failed, waitUntilMs, mode, minutes
+    val overlay: StateFlow<Overlay?>            // adapter overlay (text / ask), null = none
+    val brightness: StateFlow<Int?>             // display_brightness: null = app default, 0 = dark, 1..100
+    val pageTitles: StateFlow<Map<Int, String>>
+
+    // UI intents (optimistic update of `board`, then the event of TILES.md)
+    fun toggle(page: Int, slot: Int)            // switch, dimmer toggle → esphome.tile_input input=switch
+    fun setLevel(page: Int, slot: Int, level: Int)   // on release → input=level
+    fun press(page: Int, slot: Int)             // button → input=press
+    fun stepSetpoint(page: Int, slot: Int, direction: Int)  // ±step now, input=setpoint 1 s after the last press
+    fun enterPin(pin: String): PinResult        // Ok / Wrong(remaining) / Blocked(untilMs)
+    fun lockNow()
+    fun userActivity()                          // any touch: feeds the auto-lock timer (mode 0)
+    fun clockShown()                            // UI went back to the clock: mode 1 locks here
+    fun answerOverlay(index: Int)               // overlay_ask button
+    fun dismissOverlay()
+}
+```
+
+Rules come from `TILES.md` and the firmware, not from this file: grid bounds and overlap, type/size combinations,
+label/unit/text limits (cut at code points), `tile_set` clears value and items, values for an empty or
+different-type slot are ignored, chart history of 60 points, thermostat debounce, a `tile_setpoint` from the
+adapter does not overwrite the screen while the buttons are being pressed, lock modes 0/1/2, PIN hash
+`SHA-256("satellite-display:" + PIN)`, 5 wrong PINs → 60 s wait, the lock survives a restart (`KeyValueStore`).
+
+**Action catalogue.** Mandatory, with the exact names, argument names, types and order of `base/display.yaml`:
+`tile_set`, `tile_value`, `tile_text`, `tile_state`, `tile_color`, `tile_background`, `tile_toggle`,
+`tile_setpoint`, `tile_history`, `tile_clear`, `tile_item`, `tile_item_value`, `tile_item_text`,
+`tile_item_color`, `lock_config`, `lock_set`, `display_brightness`.
+Optional, where satellite-display already calls them when a satellite offers them (see `main.js`, `lib/screens.js`,
+`lib/tablet-tiles.js`; take names and argument lists from the caller): `overlay_text`, `overlay_ask`,
+`overlay_hide` (plus the event the adapter listens for as the answer), `page_title`.
+**Not offered:** `media_play`/`media_stop`/`media_title`/`media_volume` (the player of a voice satellite belongs
+to ioBroker.assistant; offering them would make satellite-display treat the device as a tile panel with its own
+player) and `tile_config`/`tile_track` (tablet-only tile kinds).
+
+Events: `esphome.tile_input` (`page`, `slot`, `input`, `value`), `esphome.screen_lock` (`locked`, `failed`).
+All data values are strings, formatted as the firmware formats them.
+
+**Findings of WP2 (satellite-display 0.5.0), which limit the optional actions:**
+
+- The adapter has no parser for an overlay answer from a *satellite* (`lib/satellite.js` parses only `tile_input`,
+  `screen_lock`, `media_state`; only the tablet link emits `overlay`). `:display` sends `esphome.overlay`
+  (`id`, `event` = `shown`/`answer`/`closed`/`failed`, `index`, `error`), mirroring the tablet message, but nothing
+  receives it yet. Therefore **`overlay_ask` is not announced by default** (a question would be shown and its answer
+  lost); `:app` filters it out unless the user switches on an experimental setting. `overlay_text` and
+  `overlay_hide` work one way and are announced.
+- `page_title` is announced, but the adapter sends empty titles to every non-tablet, so none will show.
+- `display_brightness` 0 replaces the last value in `DisplayCore.brightness`; the day value is kept by the app.
+- The firmware relocks within a tick after a remote `lock_set false` when nobody touched the screen for the
+  configured time; kept as is.
+
+### 6.4 Satellite state for the UI (`:app`)
+
+One holder, owned by the foreground service and exposed through the existing binder, so the Compose UI has a single
+source: `display: DisplayCore`, `voice: StateFlow<VoiceUiState>`, `timers`, `sessions`, `settings`.
+
+```kotlin
+data class VoiceUiState(
+    val phase: Phase,                 // Idle, Listening, Thinking, Replying, Error, NotConnected, MicOff
+    val heard: String,                // STT_END text
+    val answer: String,               // TTS_START text, or the text of an announcement
+    val askYesNo: Boolean,            // the firmware's rule for showing Ja / Nein (see base/display.yaml)
+    val ringing: Boolean, val nowPlaying: NowPlaying?, val volume: Float)
+```
+
+`VoiceUiState` is derived inside the voice layer from the `VoiceAssistantEventResponse` stream and the media
+players; the UI never parses protocol messages.
+
+### 6.5 Entities (WP1 classes, WP4 instances)
+
+Every entity keeps the pattern of Ava's `SwitchEntity`: `handleMessage` answers `ListEntitiesRequest` and its own
+command, `subscribe()` is the state flow. Keys must be stable and unique.
+
+Object ids the adapters look for by name – these must match exactly:
+
+| object_id | Kind | Meaning |
+|---|---|---|
+| `confirm_answer` | event, types `yes`/`no` | a touch on Ja/Nein; assistant takes it as the spoken answer |
+| `display_language` | select `Deutsch`/`English`/`Русский` | assistant sets it to the voice language on connect |
+| `media_title` | text | title for the now-playing bar |
+| media player | media_player | replies, announcements, music URL (Ava's entity; check announced formats vs. `replyFormat.ts`) |
+
+The remaining controls mirror what makes sense on Android from `base/core.yaml`/`base/display.yaml` (they appear
+under `assistant.0.satellites.<room>.controls.*`): microphone mute, wake sound, night mode, display brightness day /
+night, microphone gain, wake word sensitivity, timer ringing (switch, so a ring can be stopped remotely), next
+timer (sensor), restart (button: restarts the satellite service). No LED ring, no firmware update entity.
+
+## 7. Device UI (WP3 shell, WP4 voice)
+
+```
+System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4          gear on the clock → settings
+```
+
+- **Clock:** time, date, running timers, lock or gear, state icon of the assistant top right on every page.
+- **Tiles:** pages 1–4, a page without tiles is skipped. The grid is topological (2 columns × 4 rows, 6 dp gap):
+  it stretches to the screen in any orientation; tile composables size their content from their own bounds, they
+  never assume 320 × 240. After a minute without a touch the UI returns to the clock (and tells `DisplayCore`).
+- **System:** app version, IP, port, connected clients (assistant / satellite-display), Wi-Fi, uptime, restart.
+- **Overlays** (top layer, cover any page, return to it): listening, thinking, answer with Ja/Nein, ringing
+  ("Stopp", a touch anywhere stops), volume bar, now-playing bar, lock keypad, adapter overlay (text / ask).
+- **Lock:** while locked only the clock is reachable and the wake word is ignored; alarms, timers, announcements
+  and music still sound.
+- **Brightness / night mode:** window brightness; "dark" = black scrim that a touch, the assistant or a ringing
+  timer lifts for a while.
+- Ava's existing home and settings screens stay reachable from the gear ("App settings").
+- Icons: the fixed list of `TILES.md`, drawn from Material Design Icons path data (Apache-2.0).
+
+### 7.1 Talk button, cancel, timing, history (WP4; asked for by the user on 2026-12-11)
+
+- **Talk button ("action ring"):** a large round microphone button with a ring around it, in the middle of the
+  clock page (below the time). A tap starts a request without the wake word (`VoiceAssistant.wakeAssistant()`,
+  as the `start_va` action of the firmware). The ring shows the phase: idle outline, listening pulsing blue,
+  thinking amber, replying green. Disabled with a hint while there is no voice session, the microphone is muted
+  or the screen is locked.
+- **Cancel:** a clearly visible "Abbrechen" button in the listening / thinking / answer overlay, and a tap on the
+  ring while a request runs, both stop it at once (recording, waiting and the spoken reply:
+  `VoiceAssistant.stopAssistant()`). A touch on the answer text stops it too, as on the firmware.
+- **Timing:** every request is timed on the device: recording (wake or tap → end of speech), waiting (end of
+  speech → reply starts playing), reply (playing time) and the total. The overlay shows the running time of the
+  current phase; the finished request shows the three numbers.
+- **History:** the last 5 requests are kept on the device: the microphone recording as it was streamed to the
+  adapter (16 kHz mono WAV in app-private storage), the recognised text, the answer text, the wake word (or
+  "button"), the time and the three durations. A history page (icon on the clock page) lists them with a play
+  button each; entries can be cleared. Older ones are deleted. A setting switches the recording off; while the
+  screen is locked the history is not reachable. Nothing leaves the device.
+- **Ava's home screen:** the same ring goes in the middle; the service start/stop control becomes a small button
+  at the right.
+
+## 8. Wake words (WP4)
+
+- Bundle `iobroker`, `hey_bro`, `alisa` (`esphome-va/wakewords`, MIT) next to Ava's models; default active
+  wake word: `iobroker`. Up to two active, as now.
+- External wake words: remember the offer of `VoiceAssistantConfigurationRequest.external_wake_words`, list them in
+  the response, download manifest and model on activation (size and hash checked, stored in app files), keep the
+  previous selection when a download or a model fails. Semantics as the ESPHome firmware; the serving side is
+  `assistant/src/lib/voice/wakeWords.ts`.
+- Phone microphones are quieter than the adapter's default speech threshold (RMS 250, see the assistant docs):
+  expose microphone gain as an entity and document the per-device "Speech threshold".
+
+## 9. Testing
+
+- **JVM unit tests** for everything without Android: `:display` completely; in `:app` the server (real sockets on
+  localhost), session routing, service registry, entities, voice UI state reduction, wake word download.
+- **Interop test (opt-in, host):** a test that starts the real server on localhost and runs a Node script using
+  the adapters' own code against it – at least `satellite-display/lib/satellite.js` (list actions, call every
+  action with real argument types, receive `esphome.tile_input`). Enabled by an environment variable, skipped
+  otherwise. Node 20+ is on the build machine.
+- **Build gate for every work package:** `:app:assembleDebug` and all unit tests green.
+- **Device test** stays with the user: microphone, wake word, playback (checklist in `docs/TESTING.md`, WP5).
+
+## 10. Work packages
+
+| WP | Scope | Runs |
+|---|---|---|
+| WP1 | Protocol foundation: multi-client server, sessions, auth/states fixes, services, events, entity classes, device info, rebrand | parallel with WP2 |
+| WP2 | `:display` module: tiles, actions, input events, lock, overlays, tests | parallel with WP1 |
+| WP3 | Glue `:display` ⇄ `:app`, satellite screen, tile renderers, clock, system page, lock keypad, brightness | after 1+2 |
+| WP4 | Voice UI state and overlays, Ja/Nein, timers and ringing, parity entities, ioBroker and external wake words | after 3 |
+| WP5 | Settings, autostart, kiosk options, README/NOTICE, build and test docs, final APK | after 4 |
+
+Rules for all packages:
+
+- Change upstream files as little as the task allows; prefer new files. This keeps `git merge upstream/master` cheap.
+- No new dependency without need; nothing that requires Google Play services.
+- Ava's existing unit tests keep passing (adapt them where an interface changes on purpose).
+- Third-party material (wake word models, icon paths) gets its licence noted in `NOTICE.md`.
+
+## 11. Build environment (this machine)
+
+```bash
+export JAVA_HOME="C:/Android/jdk-17…"        # portable JDK 17
+# local.properties: sdk.dir=C\:\\Android\\sdk  (not tracked)
+./gradlew :app:assembleDebug :app:testDebugUnitTest :display:test
+```

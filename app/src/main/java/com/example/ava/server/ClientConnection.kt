@@ -11,7 +11,7 @@ import java.io.IOException
 import java.nio.channels.AsynchronousSocketChannel
 import java.util.concurrent.atomic.AtomicBoolean
 
-class ClientConnection(socket: AsynchronousSocketChannel) : AutoCloseable {
+class ClientConnection(private val socket: AsynchronousSocketChannel) : AutoCloseable {
     private val isClosed = AtomicBoolean(false)
     private val channel = AsynchronousCodedChannel(socket)
     private val sendMutex = Mutex()
@@ -39,6 +39,14 @@ class ClientConnection(socket: AsynchronousSocketChannel) : AutoCloseable {
                     Timber.e(e, "Error writing to socket")
             }
         }
+    }
+
+    /**
+     * Ends the sending side only (TCP FIN): the peer reads everything written so far, then end of stream. Reading
+     * goes on until the peer closes too, so the socket is not closed with data in flight (which can reset it).
+     */
+    fun shutdownOutput() {
+        if (!isClosed.get()) runCatching { socket.shutdownOutput() }
     }
 
     override fun close() {

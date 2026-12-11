@@ -13,14 +13,14 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.ava"
+        applicationId = "app.iobsat.satellite"
         minSdk = 26
         targetSdk = 36
         versionCode = if (project.ext.has("versionCode"))
             project.ext.get("versionCode").toString().toInt() else 1
         versionName = if (project.ext.has("versionName"))
             project.ext.get("versionName").toString() else "0.0.0"
-        base.archivesName = "Ava-$versionName"
+        base.archivesName = "ioBrokerSatellite-$versionName"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -48,12 +48,17 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Robolectric (screenshot tests of the device UI) needs the merged resources and manifest
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
 
     implementation(project(":esphomeproto"))
     implementation(project(":microfeatures"))
+    implementation(project(":display"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.service)
@@ -88,4 +93,23 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
     testImplementation(kotlin("test"))
+    // JVM screenshots of the device UI (opt-in, SAT_SCREENSHOTS=1): Robolectric native graphics + Roborazzi
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+}
+
+// The opt-in interop test (SatelliteInteropTest) reads these; make them task inputs so that
+// setting SAT_INTEROP=1 reruns the tests instead of reporting them up to date.
+tasks.withType<Test>().configureEach {
+    inputs.property("satInterop", providers.environmentVariable("SAT_INTEROP").orElse(""))
+    inputs.property("satDisplayDir", providers.environmentVariable("SAT_DISPLAY_DIR").orElse(""))
+    inputs.property("satRefDir", providers.environmentVariable("SAT_REF_DIR").orElse(""))
+    // SAT_SCREENSHOTS=1 renders the device UI to PNG files (SatelliteScreenshotTest) instead of skipping it
+    val screenshots = providers.environmentVariable("SAT_SCREENSHOTS").orElse("")
+    inputs.property("satScreenshots", screenshots)
+    if (screenshots.get() == "1") systemProperty("roborazzi.test.record", "true")
+    systemProperty("sat.screenshotDir", layout.buildDirectory.dir("satellite-screenshots").get().asFile.absolutePath)
 }

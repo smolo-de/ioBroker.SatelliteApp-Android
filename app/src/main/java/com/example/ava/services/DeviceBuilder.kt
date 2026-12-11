@@ -2,11 +2,14 @@ package com.example.ava.services
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC
 import androidx.media3.common.C.AUDIO_CONTENT_TYPE_SPEECH
 import androidx.media3.common.C.USAGE_ASSISTANT
 import androidx.media3.common.C.USAGE_MEDIA
 import com.example.ava.esphome.EspHomeDevice
+import com.example.ava.esphome.android.appVersionName
+import com.example.ava.esphome.buildDeviceInfo
 import com.example.ava.esphome.android.logger.TimberLogger
 import com.example.ava.esphome.android.mediaplayer.media3MediaPlayer
 import com.example.ava.esphome.android.microphone.audioRecordMicrophoneFlow
@@ -23,8 +26,6 @@ import com.example.ava.settings.PlayerSettingsStore
 import com.example.ava.settings.VoiceSatelliteSettingsStore
 import com.example.ava.settings.availableStopWords
 import com.example.ava.settings.availableWakeWords
-import com.example.esphomeproto.api.VoiceAssistantFeature
-import com.example.esphomeproto.api.deviceInfoResponse
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
@@ -45,15 +46,14 @@ class DeviceBuilder @Inject constructor(
             coroutineContext = coroutineContext,
             port = satelliteSettings.serverPort,
             server = ServerImpl(),
-            deviceInfo = deviceInfoResponse {
-                name = satelliteSettings.name
-                macAddress = satelliteSettings.macAddress
-                voiceAssistantFeatureFlags = VoiceAssistantFeature.VOICE_ASSISTANT.flag or
-                        VoiceAssistantFeature.API_AUDIO.flag or
-                        VoiceAssistantFeature.TIMERS.flag or
-                        VoiceAssistantFeature.ANNOUNCE.flag or
-                        VoiceAssistantFeature.START_CONVERSATION.flag
-            },
+            deviceInfo = buildDeviceInfo(
+                friendlyName = satelliteSettings.name,
+                macAddress = satelliteSettings.macAddress,
+                model = Build.MODEL,
+                manufacturer = Build.MANUFACTURER,
+                projectName = context.packageName,
+                projectVersion = context.appVersionName()
+            ),
             voiceAssistant = VoiceAssistant(
                 coroutineContext = coroutineContext,
                 voiceInput = microphoneSettingsStore.toVoiceInput(),

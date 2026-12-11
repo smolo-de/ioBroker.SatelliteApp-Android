@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Ava</string>
+    <string name="app_name">ioBroker Satellite</string>
     <string name="label_start_service">Start</string>
     <string name="label_stop_service">Stop</string>
     <string name="label_ok">OK</string>

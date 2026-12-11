@@ -7,7 +7,12 @@ import androidx.navigation.compose.rememberNavController
 import com.example.ava.ui.screens.home.HomeScreen
 import com.example.ava.ui.screens.settings.AudioProcessingScreen
 import com.example.ava.ui.screens.settings.SettingsScreen
+import com.example.ava.ui.satellite.SatelliteRoute
 import kotlinx.serialization.Serializable
+
+/** The device screen (clock, tiles, system); Ava's home is reachable from its gear. */
+@Serializable
+object SatelliteHome
 
 @Serializable
 object Home
@@ -21,7 +26,10 @@ object AudioProcessing
 @Composable
 fun MainNavHost() {
     val navController = rememberNavController()
-    NavHost(navController = navController, startDestination = Home) {
+    NavHost(navController = navController, startDestination = SatelliteHome) {
+        composable<SatelliteHome> {
+            SatelliteRoute(navController)
+        }
         composable<Home> {
             HomeScreen(navController)
         }

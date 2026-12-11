@@ -9,8 +9,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import com.example.ava.esphome.EspHomeDevice
 import com.example.ava.esphome.Stopped
+import com.example.ava.esphome.android.appVersionName
+import com.example.ava.esphome.nodeName
 import com.example.ava.notifications.createVoiceSatelliteServiceNotification
 import com.example.ava.notifications.createVoiceSatelliteServiceNotificationChannel
+import com.example.ava.satellite.Satellite
+import com.example.ava.satellite.SatelliteBuilder
+import com.example.ava.satellite.SatelliteState
 import com.example.ava.nsd.NsdRegistration
 import com.example.ava.nsd.registerVoiceSatelliteNsd
 import com.example.ava.settings.VoiceSatelliteSettings
@@ -20,6 +25,7 @@ import com.example.ava.utils.setTrustAllSSLCertificates
 import com.example.ava.utils.translate
 import com.example.ava.wakelocks.WifiWakeLock
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
@@ -27,6 +33,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -40,11 +47,15 @@ class VoiceSatelliteService() : LifecycleService() {
     lateinit var satelliteSettingsStore: VoiceSatelliteSettingsStore
 
     @Inject
-    lateinit var deviceBuilder: DeviceBuilder
+    lateinit var satelliteBuilder: SatelliteBuilder
 
     private val wifiWakeLock = WifiWakeLock()
     private var voiceSatelliteNsd = AtomicReference<NsdRegistration?>(null)
     private val _voiceSatellite = MutableStateFlow<EspHomeDevice?>(null)
+    private val _satellite = MutableStateFlow<Satellite?>(null)
+
+    /** The state of the device UI while the satellite runs (docs/ARCHITECTURE.md §6.4), else null. */
+    val satelliteState: Flow<SatelliteState?> = _satellite.map { it?.state }
 
     val voiceSatelliteState = _voiceSatellite.flatMapLatest {
         it?.voiceAssistant?.state ?: flowOf(Stopped)
@@ -59,8 +70,16 @@ class VoiceSatelliteService() : LifecycleService() {
         applicationContext.startForegroundService(serviceIntent)
     }
 
+    /** Stops the satellite and starts it again (the "restart" of the system page). */
+    fun restartVoiceSatellite() {
+        Timber.d("Restarting voice satellite")
+        stopVoiceSatellite()
+        startVoiceSatellite()
+    }
+
     fun stopVoiceSatellite() {
-        val satellite = _voiceSatellite.getAndUpdate { null }
+        val satellite = _satellite.getAndUpdate { null }
+        _voiceSatellite.value = null
         if (satellite != null) {
             Timber.d("Stopping voice satellite")
             satellite.close()
@@ -102,9 +121,12 @@ class VoiceSatelliteService() : LifecycleService() {
                 )
                 satelliteSettingsStore.ensureMacAddressIsSet()
                 val settings = satelliteSettingsStore.get()
-                _voiceSatellite.value =
-                    deviceBuilder.buildVoiceSatellite(lifecycleScope.coroutineContext)
-                        .apply { start() }
+                val satellite = satelliteBuilder.build(lifecycleScope.coroutineContext) {
+                    restartVoiceSatellite()
+                }
+                satellite.start()
+                _satellite.value = satellite
+                _voiceSatellite.value = satellite.device
                 voiceSatelliteNsd.set(registerVoiceSatelliteNsd(settings))
                 wifiWakeLock.acquire()
             }
@@ -138,13 +160,17 @@ class VoiceSatelliteService() : LifecycleService() {
     private fun registerVoiceSatelliteNsd(settings: VoiceSatelliteSettings) =
         registerVoiceSatelliteNsd(
             context = this,
-            name = settings.name,
+            name = nodeName(settings.name, settings.macAddress),
             port = settings.serverPort,
-            macAddress = settings.macAddress
+            macAddress = settings.macAddress,
+            friendlyName = settings.name,
+            projectName = packageName,
+            projectVersion = appVersionName()
         )
 
     override fun onDestroy() {
-        _voiceSatellite.getAndUpdate { null }?.close()
+        _voiceSatellite.value = null
+        _satellite.getAndUpdate { null }?.close()
         voiceSatelliteNsd.getAndSet(null)?.unregister(this)
         wifiWakeLock.release()
         super.onDestroy()

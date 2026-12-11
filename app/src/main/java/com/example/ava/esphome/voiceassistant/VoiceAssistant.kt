@@ -67,6 +67,13 @@ class VoiceAssistant(
     private val isRinging: Boolean
         get() = _ringingTimer.value != null
 
+    /**
+     * While this returns true a detected wake word is ignored (the screen lock of the display, as the firmware's
+     * `voice_locked`). Announcements, timers, the stop word and music are not affected.
+     */
+    @Volatile
+    var wakeWordBlocked: () -> Boolean = { false }
+
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun start() {
         startVoiceInput()
@@ -106,20 +113,24 @@ class VoiceAssistant(
         resetState(Disconnected)
     }
 
+    /** The answer to [request]; the caller sends it to the client that asked. */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun configurationResponse(request: VoiceAssistantConfigurationRequest) =
+        voiceAssistantConfigurationResponse {
+            availableWakeWords += voiceInput.getAvailableWakeWords().map {
+                voiceAssistantWakeWord {
+                    id = it.id
+                    wakeWord = it.wakeWord.wake_word
+                    trainedLanguages += it.wakeWord.trained_languages.toList()
+                }
+            }
+            activeWakeWords += voiceInput.activeWakeWords.get()
+            maxActiveWakeWords = 2
+        }
+
     suspend fun handleMessage(message: MessageLite) {
         when (message) {
-            is VoiceAssistantConfigurationRequest -> subscription.emit(
-                voiceAssistantConfigurationResponse {
-                    availableWakeWords += voiceInput.getAvailableWakeWords().map {
-                        voiceAssistantWakeWord {
-                            id = it.id
-                            wakeWord = it.wakeWord.wake_word
-                            trainedLanguages += it.wakeWord.trained_languages.toList()
-                        }
-                    }
-                    activeWakeWords += voiceInput.activeWakeWords.get()
-                    maxActiveWakeWords = 2
-                })
+            is VoiceAssistantConfigurationRequest -> subscription.emit(configurationResponse(message))
 
             is VoiceAssistantSetConfiguration -> {
                 val availableWakeWords = voiceInput.getAvailableWakeWords()
@@ -210,6 +221,10 @@ class VoiceAssistant(
     }
 
     private suspend fun onWakeDetected(wakeWordPhrase: String) {
+        if (wakeWordBlocked()) {
+            Timber.d("Wake word ignored: the screen is locked")
+            return
+        }
         // Allow using the wake word to stop the timer.
         // TODO: Should the assistant also wake?
         if (isRinging) {

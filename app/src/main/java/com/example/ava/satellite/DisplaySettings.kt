@@ -1,0 +1,83 @@
+package com.example.ava.satellite
+
+import android.content.Context
+import androidx.datastore.dataStoreFile
+import com.example.ava.settings.SettingState
+import com.example.ava.settings.SettingsStore
+import com.example.ava.settings.SettingsStoreImpl
+import com.example.ava.settings.setting
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.Serializable
+import java.util.Locale
+import javax.inject.Singleton
+
+/**
+ * The languages of the device UI. [label] is the option of the `display_language` select entity of the firmware
+ * (ioBroker.assistant sets it to the voice language on connect), so it must stay exactly as it is.
+ */
+enum class DisplayLanguage(val code: String, val label: String) {
+    DE("de", "Deutsch"),
+    EN("en", "English"),
+    RU("ru", "Русский");
+
+    companion object {
+        fun ofLabel(label: String): DisplayLanguage? = entries.firstOrNull { it.label == label }
+
+        fun ofCode(code: String?): DisplayLanguage? = entries.firstOrNull { it.code == code }
+
+        /** German and Russian systems get their language, every other one English. */
+        fun fromLocale(locale: Locale = Locale.getDefault()): DisplayLanguage = ofCode(locale.language) ?: EN
+    }
+}
+
+/**
+ * Settings of the device display (WP3). Persisted like Ava's settings (DataStore, JSON).
+ *
+ * @property language the display language; null = from the system locale ([DisplayLanguage.fromLocale])
+ * @property experimentalOverlayAsk announce `overlay_ask` (see [ExperimentalActions.OVERLAY_ASK]); read when the
+ *   satellite starts
+ * @property dayBrightness the last day brightness 5..100 the adapter sent with `display_brightness`, kept because
+ *   `display_brightness 0` replaces it in `DisplayCore.brightness`; null = never sent (window default)
+ */
+@Serializable
+data class DisplaySettings(
+    val language: String? = null,
+    val experimentalOverlayAsk: Boolean = false,
+    val dayBrightness: Int? = null,
+) {
+    val displayLanguage: DisplayLanguage get() = DisplayLanguage.ofCode(language) ?: DisplayLanguage.fromLocale()
+}
+
+interface DisplaySettingsStore : SettingsStore<DisplaySettings> {
+    /** The display language; null = from the system locale. WP4 binds the `display_language` entity to it. */
+    val language: SettingState<DisplayLanguage?>
+        get() = setting(get = { DisplayLanguage.ofCode(language) }, set = { copy(language = it?.code) })
+
+    val experimentalOverlayAsk: SettingState<Boolean>
+        get() = setting(get = { experimentalOverlayAsk }, set = { copy(experimentalOverlayAsk = it) })
+
+    /** The remembered day brightness (see [DisplaySettings.dayBrightness]). */
+    val dayBrightness: SettingState<Int?>
+        get() = setting(get = { dayBrightness }, set = { copy(dayBrightness = it) })
+}
+
+@Suppress("unused")
+@Module
+@InstallIn(SingletonComponent::class)
+object DisplaySettingsModule {
+    private const val FILE_NAME = "satellite_display_settings.json"
+
+    @Provides
+    @Singleton
+    fun provideDisplaySettingsStore(@ApplicationContext context: Context): DisplaySettingsStore =
+        object : DisplaySettingsStore,
+            SettingsStore<DisplaySettings> by SettingsStoreImpl(
+                default = DisplaySettings(),
+                produceFile = { context.dataStoreFile(FILE_NAME) },
+                serializer = DisplaySettings.serializer()
+            ) {}
+}
