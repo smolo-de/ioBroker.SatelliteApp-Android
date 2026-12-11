@@ -204,6 +204,32 @@ class SettingsEntitiesTest {
         satellite.close()
     }
 
+    @Test
+    fun a_reset_day_brightness_is_unknown_in_the_entity_and_a_later_value_from_iobroker_still_works() = runBlocking {
+        val (satellite, registry, e) = wired()
+        val entity = e.displayBrightness
+        registry.call("display_brightness", "brightness" to 70)
+        withTimeout(5000) { display.state.first { it.dayBrightness == 70 } }
+        assertEquals(70f, (entity.state() as NumberStateResponse).state)
+
+        // "Reset" in the app settings (WP5): as the system, the entity reports an unknown state
+        display.dayBrightness.set(null)
+        assertTrue((entity.state() as NumberStateResponse).missingState, "reset: unknown")
+
+        // the same value from ioBroker again (the core still holds 70): remembered and reported again
+        registry.call("display_brightness", "brightness" to 70)
+        withTimeout(5000) { display.state.first { it.dayBrightness == 70 } }
+        val reported = entity.state() as NumberStateResponse
+        assertFalse(reported.missingState)
+        assertEquals(70f, reported.state)
+
+        // and through the entity after another reset
+        display.dayBrightness.set(null)
+        entity.command(numberCommandRequest { key = SettingsEntities.DISPLAY_BRIGHTNESS_KEY; state = 70f })
+        withTimeout(5000) { display.state.first { it.dayBrightness == 70 } }
+        satellite.close()
+    }
+
     // ---- microphone gain and wake word sensitivity ---------------------------------------------------------
 
     @Test

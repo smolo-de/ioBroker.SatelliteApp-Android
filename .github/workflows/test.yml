@@ -31,4 +31,4 @@ jobs:
         cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
     - name: Run unit tests with Gradle Wrapper
-      run: ./gradlew testDebugUnitTest
+      run: ./gradlew testDebugUnitTest :display:test

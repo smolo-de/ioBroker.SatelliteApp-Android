@@ -1,9 +1,7 @@
 name: Build Release APK
+# Fork: the tag trigger is removed until the fork has its own signing key (docs/BUILD.md, "Signing").
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - v*
 
 jobs:
   build:

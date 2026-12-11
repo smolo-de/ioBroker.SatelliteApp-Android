@@ -1,86 +1,238 @@
-# Android Voice Assistant (Ava)
+# ioBroker Satellite
 
-Experimental Android voice assistant for [Home Assistant][homeassistant] that uses the [ESPHome][esphome] protocol.
+[Deutsche Fassung](README.de.md)
 
-Intended for turning your existing Android wall panel or similar into a local voice assistant for controlling your smart home using Home Assistant.
+ioBroker Satellite turns an Android phone or wall tablet into a voice satellite with a touch display for
+[ioBroker.assistant](https://github.com/ioBroker/ioBroker.assistant) (voice) and
+[ioBroker.satellite-display](https://github.com/sadam6752-tech/ioBroker.satellite-display) (tile pages). To both
+adapters it looks like the
+[Waveshare ESP32-S3-AUDIO voice satellite with touch display](https://github.com/sadam6752-tech/esphome-waveshare-esp32-s3-audio-va).
 
-⚠️**Warning: This app is intended for 'static' local devices like a wall panel on a trusted network, it is not suitable for your mobile device (though it probably will work) for the following reasons**⚠️
-- It exposes a port to allow incoming connections from Home Assistant with no authentication whatsoever (the device is the server in the ESPHome API) so shouldn't be used on any untrusted networks. Additionally the device needs to be reachable from Home Assistant for the app to function, which probably means the device will need to remain on the local network.
-- It is constantly using the microphone to listen for the wake word, which is not only a privacy issue but also a battery drain. Android does not allow non-system apps to listen 'passively' like the built in assistants.
+It is a fork of [Ava](https://github.com/brownard/Ava) by brownard, an ESPHome voice satellite for Home Assistant
+(Apache-2.0). All of the voice engine comes from Ava; see [NOTICE.md](NOTICE.md) for what this fork changed.
 
-Requires Android 8 or above.
+> **Status: version 0.1.0, not yet tested on a real device.** The app is built and covered by unit tests,
+> but microphone, wake word and playback have never run on a real phone or tablet. Please report what you find.
 
-[![paypal](https://www.paypalobjects.com/en_GB/i/btn/btn_donate_LG.gif)](https://www.paypal.com/donate/?business=EU5MC92FG3JF6&no_recurring=0&currency_code=GBP)
+## What it does
 
-# Implemented
-- Local wake word detection using up to two microWakeWord models
-- Stop word detection
-- Custom wake word support
-- Voice commands
-- Announcements and conversations
-- Media player
-- Microphone mute switch
-- Wake/preannounce sounds
-- Timers
-- [Tasker integration](docs/TASKER.md)
-- [Audio processing](docs/AUDIO_PROCESSING.md)
+- **Voice with a wake word.** The wake word is detected on the device; speech recognition, the answer and the
+  speech output run in ioBroker.assistant. Up to two wake words can be active. Bundled: "ioBroker" (active on a fresh
+  install), "Hey Bro", "Alisa" and Ava's models ("Okay Nabu", "Hey Jarvis", "Alexa" and others). Wake words that you
+  upload in ioBroker.assistant are downloaded by the app when you activate them.
+- **Talk button.** The round microphone button on the clock page starts a request without the wake word.
+- **Cancel.** "Cancel" in the request window, or a tap on the talk button while a request runs, stops recording,
+  waiting and the spoken answer at once.
+- **Answer on screen.** What was heard, the answer text, and "Yes" / "No" buttons when the assistant asks back.
+- **Timing.** Each request is timed on the device: recording, waiting, reply and total.
+- **History.** The last 5 requests with recognised text, answer, wake word, time, durations and the microphone
+  recording (can be switched off). Stored only on the device.
+- **Tile pages.** Up to 4 pages of tiles from ioBroker.satellite-display: value, gauge, bar, chart, switch, dimmer,
+  button, thermostat, group, tank, battery, status. Switch, dimmer, button and thermostat react to touch.
+- **Screen lock** with a PIN, set in ioBroker.satellite-display.
+- **Timers and announcements** from ioBroker.assistant; a ringing timer shows a full-screen "Stop".
+- **Controls in ioBroker**: microphone mute, wake sound, night mode, brightness, microphone gain, wake word
+  sensitivity, timer state, restart and more (see [Controls in ioBroker](#controls-in-iobroker)).
+- **Languages:** German and English, following the system language or chosen in the settings.
 
-# Todo
-- Improved Assist feedback on screen
-- Display media playback status on screen
+## What you need
 
-# Setup
-- Install and run the app
-- Optionally change the satellite name and port settings
-- Start the satellite service, it will continue to run in the background until manually stopped.
-- In Home Assistant:
-  - Add or open the ESPHome integration
-  - The satellite should be auto-detected in most cases, if not, manually add the satellite using the device's IP address and configured port (Default: 6053)
-  - Complete the voice assistant setup wizard
- 
-# App Settings
-Once connected, the satellite is fully configurable from within Home Assistant as a ESPHome voice satellite and media player, however some settings can also be changed from within the app.
+- An Android phone or tablet with Android 8.0 or newer.
+- ioBroker with **ioBroker.assistant** (for voice) and/or **ioBroker.satellite-display** (for tiles). Each one
+  works without the other.
+- The device and ioBroker in the same local network. Both adapters connect **to the app** on TCP port 6053, so
+  the device needs an IP address that does not change: set a DHCP reservation for it in your router.
 
-- Name: The display name of the satellite. Requires service restart
-- Port: The port to listen on. Requires service restart
-- Autostart service: Whether to automatically start the satellite service on application start
-- Wake word 1 and Wake word 2: The wake words to use (second is optional). Note that changing this in the app does immediately change the wake word, however currently the change is not reflected in Home Assistant. It is recommended to change the wake word from Home Assistant to ensure the configuration remains in sync.
-- Custom wake words: Specify a directory on the device containing custom wake word models
-- Enable wake sound: Whether to play a sound when the satellite is woken by a wake word
-- Custom timer sound: Specify an audio file to play instead of the default one
-- Repeat timer sound: By default, the timer sound is repeated until stopped by the user
+## Install
 
-# Logs
+Only debug builds exist so far (see [docs/BUILD.md](docs/BUILD.md)). Install the APK
+`ioBrokerSatellite-<version>-debug.apk` in one of these ways:
 
-Logs for the app can be sent to and displayed in Home Assistant's logs to help troubleshooting. See here for instructions on how to enable - [Obtaining logs from the device](https://www.home-assistant.io/integrations/esphome/#obtaining-logs-from-the-device)
+- Copy it to the device and open it with a file manager. Android asks once to allow "install unknown apps" for that
+  app.
+- From a computer with USB debugging: `adb install -r ioBrokerSatellite-0.1.0-debug.apk`.
+- From the build computer: run `python tools/serve-apk.py` and open the address it prints
+  (`http://<computer>:8765/`) in the browser of the device; tap "APK herunterladen" and open the file.
 
-# Custom wake word models
-The app includes a default [set of wake words](https://github.com/brownard/Ava/tree/master/app/src/main/assets/wakeWords), however you can also specify a directory containing custom wake words supported by microWakeWord.  
-Create a directory on your device, copy the wake word model(s) as well as valid json file(s) describing each model ([example](https://github.com/brownard/Ava/blob/master/app/src/main/assets/wakeWords/okay_nabu.json)), a minimum valid example json is:
-```
-{
-  "type": "micro",
-  "wake_word": "Custom Wake Word",
-  "model": "custom_wakeword.tflite",
-  "micro": {
-    "probability_cutoff": 0.97,
-    "sliding_window_size": 5
-  }
-}
-```
-Choose the directory in the 'Custom wake words' setting in the app. The wake word(s) in the directory should now be selectable in the app, however you will need to restart the service in order for the new wake words to show in Home Assistant.  
-**If your custom wake words do not appear, double check you have included a valid json file with at least the properties shown above.**
+An APK built on another computer is signed with another key. It cannot update an installed one: uninstall the app
+first (this deletes its settings and history).
 
-# Development
-1. Clone the repo
-2. Open in Android Studio
+## Set up the app
 
-# Debugging on an emulated device
-You will need to redirect incoming connections on the server port to the emulated device
-1. From a terminal run `telnet localhost 5554` to telnet into the emulator
-2. Enter your auth token if required
-3. Run `redir add tcp:6053:6053` to add a redirect for the server port (default 6053) to allow incoming connections to be routed to the device
+1. Open **ioBroker Satellite**. Allow the microphone and (Android 13+) notifications.
+2. The start screen shows a round microphone button and a small **Start** button at the right. Tap **Start**.
+   The satellite now runs as a foreground service with a permanent notification, and the clock page appears.
+3. Optional: open the settings (see below) and check **Name**. It is the name the adapters see; on a fresh install
+   it is the device name from Android. A change of name or port takes effect after a restart of the satellite
+   (System page, **Restart**).
+4. Write down the IP address of the device: swipe right from the clock to the **System** page, it shows
+   `IP: <address>:6053`.
 
-<!-- Links -->
-[homeassistant]: https://www.home-assistant.io/
-[esphome]: https://esphome.io/
+## Set up ioBroker.assistant
+
+These steps follow the documentation of ioBroker.assistant (ESPHome voice satellites).
+
+1. In the instance settings, tab **Satellites**, switch on **Also drive ESPHome voice satellites**.
+2. Add a row for the device: **address** = the IP address of the device, **port** empty (= 6053) or `6053`,
+   **room** as you like. Leave the password and the encryption key empty: the app has neither.
+3. Save. The adapter connects, logs the device name and its active wake word, and the device appears under
+   `assistant.0.satellites.*`. On the System page of the app, "ioBroker.assistant ●" appears under "Connected"
+   (the dot marks the client that holds the voice connection).
+4. **Speech threshold:** phone microphones are quieter than the adapter's default (RMS 250). If the wake word
+   reacts but nothing is recognised, set the **Speech threshold** of this row to about 100, or raise
+   **Microphone gain** in the app (see [Troubleshooting](#troubleshooting)).
+5. The device fetches every spoken answer over HTTP from the adapter's media server (**Media server port**,
+   default 8099). That port on the ioBroker host must be reachable from the device (firewall).
+
+**Wake words.** "ioBroker", "Hey Bro" and "Alisa" are already in the app; there is no need to install them from the
+adapter. To choose the active ones, use the wake word chips in the device settings of the adapter (gear button in
+tab **Satellites**), the state `assistant.0.satellites.<id>.wakeWords`, or the app settings. A wake word you upload in
+the adapter (**Upload own wake word**, microWakeWord `.tflite` only) is downloaded by the app from the media server
+when you activate it. If the download fails, the previous selection stays.
+
+## Set up ioBroker.satellite-display
+
+1. In the instance settings, tab **Satellites**, add a row: name (room), **IP address** of the device, API port
+   `6053`. Leave the encryption key empty. Do **not** add the device under **Tablets**: that is the web app for
+   browsers, not this app.
+2. Save. On the System page of the app, "ioBroker.satellite-display satellite-display.0" appears under
+   "Connected".
+3. Tab **Tiles**: choose the device and a page, add tiles, save. "Show on the satellite" puts the tiles on the
+   device without saving. Swipe left from the clock to see them.
+4. Screen lock (optional): tab **Satellites**, "Screen lock" and "PIN (4-6 digits)"; tab **Authentication**,
+   "Lock the screen again" chooses when it locks again.
+
+Page titles stay empty: the adapter sends none to satellites. Questions from the adapter (`overlay_ask`) are off
+by default, because the adapter cannot receive the answer from a satellite yet.
+
+## First use
+
+1. The clock page shows the time, the date and the talk button. Under the button: "Tap and speak". If it says
+   "No assistant connected", ioBroker.assistant is not connected yet.
+2. Say the wake word ("ioBroker") and your request, or tap the talk button and speak.
+3. The screen shows "Listening …", then "One moment …", then the answer while it is spoken. The line at the bottom
+   shows the timing. A tap on the answer text stops it, "Cancel" stops any phase.
+4. If the assistant asks back ("… yes or no?"), say "yes" or "no", or tap **Yes** / **No**.
+5. The history icon next to the gear on the clock page opens the last 5 requests with a play button for each
+   recording.
+
+The screen: swipe right from the clock for the **System** page (version, device, IP and port, uptime, connected
+adapters, language, **App settings**, **Restart**), swipe left for the tile pages. Without a touch the screen goes
+back to the clock after a minute. The microphone icon at the top right shows the state of the assistant.
+
+## Settings
+
+Open them from the System page (**App settings**), or from the gear on the clock page, then the gear at the top
+right of the start screen.
+
+| Group | Setting | Default | What it does |
+|---|---|---|---|
+| | Language | System language | System, Deutsch or English. "System" means German on a German device, English otherwise. Applies at once. |
+| | Name | device name | The name the adapters see. Takes effect after a restart of the satellite. |
+| | Wake word 1, Wake word 2 | ioBroker, Disabled | The active wake words. |
+| | Custom wake words | none | A folder with your own microWakeWord models (`.tflite` and `.json`). |
+| Display | Brightness | as the system | Day brightness 5–100 %. ioBroker can set it too. |
+| | Night mode | off | While idle the screen uses the night brightness and the wake sound is off. A touch, the assistant or a timer lights it for 10 s. |
+| | Night brightness | 0 % | 0 % = dark. |
+| | Keep screen on | While charging | Never, While charging, Always; applies while the satellite screen is shown. |
+| | Full screen | off | Hides the status and navigation bars on the satellite screen. Swipe from the edge to show them. |
+| Voice & microphone | Microphone gain | 0 dB | 0–30 dB in 3 dB steps, digital. Amplifies the audio sent to the assistant; the wake word is not affected. |
+| | Wake word sensitivity | Slightly sensitive | Slightly / Moderately / Very sensitive, or Custom. |
+| | Wake word threshold | 0.90 | Only with "Custom": lower = more sensitive. |
+| | Keep recordings | on | Keeps the audio of the last 5 requests in the history. |
+| | Take the display language from the assistant | off | ioBroker.assistant sets the app language to its voice language. Restarts the satellite. |
+| | Show questions from satellite-display (overlay_ask, experimental) | off | The adapter cannot receive the answer yet. Restarts the satellite. |
+| Start | Start with the device | off | Starts the satellite when the app opens and after the device has started (see below). |
+| | Offer as home screen | off | Lets you choose the app as the Android home app. |
+| Sounds | Wake sound, Custom wake sound | on | Sound when the wake word is detected. |
+| | Repeat timer sound, Custom timer sound | on | Repeat the timer sound until you say "stop" or touch the screen. |
+| | Error sound, Custom error sound | off | Sound when a request fails. |
+| Advanced | Audio processing | | Microphone source and modes, see [docs/AUDIO_PROCESSING.md](docs/AUDIO_PROCESSING.md). |
+| | Port | 6053 | The port the adapters connect to. Takes effect after a restart of the satellite. |
+| | Trust all SSL certificates | off | Allows HTTPS connections to servers with untrusted self-signed certificates. |
+
+The [Tasker integration](docs/TASKER.md) of Ava is still included.
+
+### Controls in ioBroker
+
+ioBroker.assistant shows these controls of the device under `assistant.0.satellites.<id>.controls`:
+
+| Control | Kind | Meaning |
+|---|---|---|
+| `microphone_mute` | switch | Microphone off (wake word and talk button do nothing). |
+| `wake_sound` | switch | Sound when the wake word is detected. |
+| `repeat_timer_sound` | switch | Repeat the timer sound until stopped. |
+| `night_mode` | switch | Night mode, as in the settings. |
+| `display_brightness` | number 5–100 % | Day brightness. |
+| `display_night_brightness` | number 0–100 % | Night brightness. |
+| `mic_gain` | number 0–30 dB | Microphone gain, as in the settings. |
+| `wake_word_sensitivity` | select | Slightly / Moderately / Very sensitive / Custom. |
+| `wake_word_threshold` | number 0.5–0.99 | The threshold under "Custom". |
+| `timer_ringing` | switch | On while a timer rings; writing off stops it. |
+| `next_timer` | sensor, s | Seconds until the next timer, -1 = none. |
+| `next_timer_name` | text | Name of the next timer, `-` = none. |
+| `restart` | button | Restarts the satellite service. |
+| `media_title` | text | Title shown in the now-playing bar. |
+| `confirm_answer` | event | A touch on Yes / No. |
+| `display_language` | select | Only present while "Take the display language from the assistant" is on. |
+
+## Wall tablet
+
+1. **Settings → Display → Keep screen on:** "While charging" (default) for a tablet on a charger, otherwise
+   "Always".
+2. **Full screen:** on.
+3. **Start → Start with the device:** on. On Android 10 and newer the app can open itself after a boot only with
+   the permission "Display over other apps": the settings show a hint with **Allow** when it is missing. Without it
+   a notification "Start ioBroker Satellite" appears after a boot; tap it.
+4. **Start → Offer as home screen:** on, then press the home button and choose ioBroker Satellite and "Always".
+   As the home app it comes up after every start by itself.
+5. In the Android settings, exclude the app from battery optimisation (the place differs between manufacturers,
+   usually Apps → ioBroker Satellite → Battery → Unrestricted).
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| The wake word reacts, but nothing is recognised. | Phone microphones are quieter than the adapter's default speech threshold (RMS 250). Raise **Microphone gain** in the app (or `mic_gain` in ioBroker), or lower the **Speech threshold** of the device row in ioBroker.assistant, e.g. to 100. The adapter log shows the levels. |
+| The answer is not played. | The device must reach the media server of ioBroker.assistant (port 8099 by default) over HTTP. Check the firewall of the ioBroker host. |
+| satellite-display logs "the firmware has no tile_set, …". | The app is an old build, or the satellite service is not running (tap **Start** in the app). |
+| An adapter cannot connect. | Check the IP address on the System page. The address must not change: set a DHCP reservation. The device and ioBroker must be in the same network. Do not use encryption key or password in the adapter. |
+| The satellite stops after a while. | Android battery optimisation stops the service: exclude the app from it. |
+| The app does not open after a reboot. | "Start with the device" needs the permission "Display over other apps" or the app as home screen; otherwise tap the notification. |
+| A newer APK does not install. | It was built on another computer (other signing key): uninstall the app first. |
+| A downloaded wake word does not appear. | The device must reach the media server of ioBroker.assistant. If the download or the model fails, the app keeps the previous selection. |
+
+## Known limits
+
+- Nothing has been tested on real hardware yet.
+- Questions from satellite-display (`overlay_ask`) are off by default: the adapter cannot receive the answer from a
+  satellite.
+- Page titles stay empty: the adapter sends none to satellites.
+- Microphone gain is digital (it scales the recorded signal), not a hardware gain.
+- Writing `timer_ringing` on does nothing; only off (stop) works.
+- `display_language` appears only with the setting "Take the display language from the assistant" and after a
+  restart of the satellite (the setting restarts it).
+- The Tasker labels follow the system language, not the app language.
+- The node name drops non-ASCII letters: "Küche Tablet" becomes `k-che-tablet-xxxxxx`. The friendly name keeps them.
+- Behaviour with Home Assistant after the fork's changes is untested.
+- No release signing: only debug builds.
+
+## Security
+
+The ESPHome native API on port 6053 is unencrypted and has no password, as with the ready-made Waveshare firmware.
+Anyone in the same network can connect to it, control the tiles, start the microphone pipeline and offer wake word
+downloads. Use the app only in a trusted home network and never forward port 6053 to the internet.
+
+## Building
+
+The app is built with Gradle (JDK 17, Android SDK 36, NDK): `./gradlew :app:assembleDebug`. Toolchain, tests,
+versioning, signing and merging from upstream Ava are described in [docs/BUILD.md](docs/BUILD.md); the design is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Licence and credits
+
+Apache License 2.0, see [LICENSE.md](LICENSE.md). Based on [Ava](https://github.com/brownard/Ava) by brownard. The
+ioBroker wake word models come from
+[esphome-waveshare-esp32-s3-audio-va](https://github.com/sadam6752-tech/esphome-waveshare-esp32-s3-audio-va) (MIT),
+the icons from [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache-2.0). All third-party
+material and its licences are listed in [NOTICE.md](NOTICE.md).

@@ -193,6 +193,37 @@ class SatelliteGlueTest {
         satellite.close()
     }
 
+    @Test
+    fun after_a_reset_to_the_system_brightness_the_same_value_from_the_adapter_counts_again() = runBlocking {
+        val (satellite, registry, settings) = wired()
+        registry.call("display_brightness", "brightness" to 60)
+        withTimeout(5000) { settings.state.first { it.dayBrightness == 60 } }
+        // the user resets the day brightness in the settings (WP5)
+        settings.dayBrightness.set(null)
+        assertNull(settings.state.value.dayBrightness)
+        // the core still holds 60, but the screen follows the system now
+        assertEquals(60, satellite.state.display.brightness.value)
+        assertEquals(ScreenLight.SystemDefault, screenLight(coreForScreen(60), settings.state.value.dayBrightness, awake = false))
+        // the adapter sends the same value again: it is the day brightness again
+        registry.call("display_brightness", "brightness" to 60)
+        withTimeout(5000) { settings.state.first { it.dayBrightness == 60 } }
+        assertEquals(ScreenLight.Level(60), screenLight(coreForScreen(60), settings.state.value.dayBrightness, awake = false))
+        satellite.close()
+    }
+
+    @Test
+    fun the_screen_takes_only_the_dark_screen_from_the_core() {
+        assertNull(coreForScreen(null))
+        assertNull(coreForScreen(5))
+        assertNull(coreForScreen(80))
+        assertEquals(0, coreForScreen(0))
+        // dark from the adapter stays dark, a touch lights it at the day brightness or the system's
+        assertEquals(ScreenLight.Dark, screenLight(coreForScreen(0), day = 70, awake = false))
+        assertEquals(ScreenLight.Level(70), screenLight(coreForScreen(0), day = 70, awake = true))
+        assertEquals(ScreenLight.SystemDefault, screenLight(coreForScreen(0), day = null, awake = true))
+        assertEquals(ScreenLight.Level(70), screenLight(coreForScreen(40), day = 70, awake = false))
+    }
+
     // ---- pure helpers of the screen ------------------------------------------------------------------------
 
     @Test

@@ -81,6 +81,12 @@ class SatelliteSettingsViewModel @Inject constructor(
         if (running != null) running(v) else displaySettings.dayBrightness.set(v)
     }
 
+    /**
+     * "As the system": the window brightness is no longer set (the screen ignores the level the display core still
+     * holds, see `coreForScreen`); the `display_brightness` entity reports an unknown state until a new value.
+     */
+    fun resetDayBrightness() = viewModelScope.launch { displaySettings.dayBrightness.set(null) }
+
     fun setNightMode(on: Boolean) = viewModelScope.launch { displaySettings.nightMode.set(on) }
     fun setNightBrightness(value: Int) = viewModelScope.launch { displaySettings.nightBrightness.set(value) }
     fun setKeepScreenOn(mode: KeepScreenOn) = viewModelScope.launch { displaySettings.keepScreenOn.set(mode) }

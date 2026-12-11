@@ -34,6 +34,7 @@ import com.example.ava.satellite.DisplaySettings
 import com.example.ava.satellite.SatelliteState
 import com.example.ava.satellite.ScreenLight
 import com.example.ava.satellite.WAKE_AFTER_TOUCH_MS
+import com.example.ava.satellite.coreForScreen
 import com.example.ava.satellite.localIpv4Addresses
 import com.example.ava.satellite.screenLight
 import com.example.ava.ui.tiles.TileGrid
@@ -148,7 +149,7 @@ fun SatelliteScreen(
     }
 
     val light = screenLight(
-        coreBrightness, settings.dayBrightness, touchAwake || voice.phase.active || voice.ringing, settings.nightLevel,
+        coreForScreen(coreBrightness), settings.dayBrightness, touchAwake || voice.phase.active || voice.ringing, settings.nightLevel,
     )
     WindowBrightness(light)
     // WP5: keep the screen on and hide the system bars while this screen is shown (docs/ARCHITECTURE.md §7.2)

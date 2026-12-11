@@ -74,9 +74,10 @@ class VoiceSatelliteService() : LifecycleService() {
         it?.voiceAssistant?.allTimers ?: flowOf(listOf())
     }
 
-    fun startVoiceSatellite() {
+    /** WP5: false (logged, the satellite stays stopped) when Android refuses the start, e.g. from the background. */
+    fun startVoiceSatellite(): Boolean {
         val serviceIntent = Intent(this, this::class.java)
-        applicationContext.startForegroundService(serviceIntent)
+        return startForegroundServiceSafely(applicationContext, serviceIntent)
     }
 
     /** Stops the satellite and starts it again (the "restart" of the system page). */
@@ -126,13 +127,20 @@ class VoiceSatelliteService() : LifecycleService() {
             // already started?
             if (_voiceSatellite.value == null) {
                 Timber.d("Starting voice satellite")
-                startForeground(
-                    2,
-                    createVoiceSatelliteServiceNotification(
-                        this@VoiceSatelliteService,
-                        Stopped.translate(localized().resources)
+                // WP5: refused (background, microphone type on Android 14+): stay stopped instead of crashing
+                val foreground = tryStartForeground {
+                    startForeground(
+                        2,
+                        createVoiceSatelliteServiceNotification(
+                            this@VoiceSatelliteService,
+                            Stopped.translate(localized().resources)
+                        )
                     )
-                )
+                }
+                if (!foreground) {
+                    stopSelf()
+                    return@launch
+                }
                 satelliteSettingsStore.ensureMacAddressIsSet()
                 val settings = satelliteSettingsStore.get()
                 val satellite = satelliteBuilder.build(lifecycleScope.coroutineContext) {

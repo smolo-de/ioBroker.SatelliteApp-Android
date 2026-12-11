@@ -7,6 +7,8 @@ import android.content.ServiceConnection
 import android.os.IBinder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ava.esphome.Stopped
+import com.example.ava.services.AutoStartGate
 import com.example.ava.services.VoiceSatelliteService
 import com.example.ava.settings.VoiceSatelliteSettingsStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -26,7 +29,8 @@ class ServiceViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val settings: VoiceSatelliteSettingsStore
 ) : ViewModel() {
-    private var created = false
+    /** WP5: one successful autostart per view model; a refused one may be tried again. */
+    private val autoStart = AutoStartGate()
 
     private val _satellite = MutableStateFlow<VoiceSatelliteService?>(null)
     val satellite = _satellite.asStateFlow()
@@ -71,13 +75,19 @@ class ServiceViewModel @Inject constructor(
     }
 
     fun autoStartServiceIfRequired() {
-        if (created)
-            return
-        created = true
         viewModelScope.launch {
-            val autoStart = settings.autoStart.get()
-            if (autoStart)
-                _satellite.dropWhile { it == null }.first()?.startVoiceSatellite()
+            autoStart.run(enabled = { settings.autoStart.get() }) {
+                val service = _satellite.dropWhile { it == null }.first() ?: return@run false
+                // WP5: started = the satellite really runs (the service may still refuse the foreground)
+                service.startVoiceSatellite() && withTimeoutOrNull(AUTO_START_TIMEOUT_MS) {
+                    service.voiceSatelliteState.first { it !is Stopped }
+                } != null
+            }
         }
+    }
+
+    private companion object {
+        /** How long the satellite may take to come up before an autostart counts as failed. */
+        const val AUTO_START_TIMEOUT_MS = 15_000L
     }
 }

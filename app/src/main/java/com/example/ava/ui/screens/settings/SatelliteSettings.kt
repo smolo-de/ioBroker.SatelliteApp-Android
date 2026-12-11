@@ -28,6 +28,9 @@ import kotlin.math.roundToInt
 interface SatelliteSettingsActions {
     fun language(language: DisplayLanguage?)
     fun dayBrightness(percent: Int)
+
+    /** The day brightness back to "as the system" (null). */
+    fun resetDayBrightness()
     fun nightMode(on: Boolean)
     fun nightBrightness(percent: Int)
     fun keepScreenOn(mode: KeepScreenOn)
@@ -47,6 +50,7 @@ interface SatelliteSettingsActions {
         val None = object : SatelliteSettingsActions {
             override fun language(language: DisplayLanguage?) {}
             override fun dayBrightness(percent: Int) {}
+            override fun resetDayBrightness() {}
             override fun nightMode(on: Boolean) {}
             override fun nightBrightness(percent: Int) {}
             override fun keepScreenOn(mode: KeepScreenOn) {}
@@ -135,6 +139,8 @@ fun LazyListScope.displaySettings(ui: SatelliteSettingsUi?, actions: SatelliteSe
             range = 5f..100f, step = 5f, enabled = enabled,
             valueText = { v -> if (v == null) system else "${v.roundToInt()}\u00a0%" },
             onValueChange = { actions.dayBrightness(it.roundToInt()) },
+            onReset = { actions.resetDayBrightness() },
+            resetLabel = stringResource(R.string.label_reset),
         )
     }
     item {

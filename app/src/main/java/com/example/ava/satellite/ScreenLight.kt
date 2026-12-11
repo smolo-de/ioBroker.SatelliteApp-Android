@@ -38,3 +38,10 @@ fun screenLight(core: Int?, day: Int?, awake: Boolean, night: Int? = null): Scre
         else -> ScreenLight.Level(core.coerceIn(1, 100))
     }
 }
+
+/**
+ * WP5: what the screen takes from `DisplayCore.brightness`: only "dark" (0). Every 5..100 the adapter or the entity
+ * sends is copied into the day brightness setting (`wireSatellite`), and the user may reset that setting to "as the
+ * system" (null) in the app settings, which must win over the last value the core still holds.
+ */
+fun coreForScreen(core: Int?): Int? = if (core == 0) 0 else null

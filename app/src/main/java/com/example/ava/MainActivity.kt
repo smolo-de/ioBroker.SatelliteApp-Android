@@ -10,8 +10,9 @@ import androidx.activity.viewModels
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.example.ava.language.AppLanguage
 import com.example.ava.permissions.VOICE_SATELLITE_PERMISSIONS
 import com.example.ava.satellite.DisplayLanguage
@@ -83,9 +84,10 @@ class MainActivity : ComponentActivity() {
                 if (Manifest.permission.RECORD_AUDIO !in denied) serviceViewModel.autoStartServiceIfRequired()
             }
         )
-        DisposableEffect(Unit) {
-            permissionsLauncher.launch(VOICE_SATELLITE_PERMISSIONS)
-            onDispose { }
+        // WP5: not at creation but when the activity is resumed for the first time: after a boot it is created
+        // behind the lock screen, and a foreground service with the microphone may only start in the foreground
+        LaunchedEffect(Unit) {
+            lifecycle.withResumed { permissionsLauncher.launch(VOICE_SATELLITE_PERMISSIONS) }
         }
     }
 }

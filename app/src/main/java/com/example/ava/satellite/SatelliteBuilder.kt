@@ -20,14 +20,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -143,7 +142,17 @@ fun wireSatellite(
     val scope = CoroutineScope(parentContext + SupervisorJob(parentContext.job) + CoroutineName("SatelliteDisplay"))
     val emitter = OrderedEventEmitter(scope) { event, data -> device.events.fire(event, data) }
     val display = DisplayCore(emitter, clock, store, scope, log = { Timber.w("Display: %s", it) })
-    val actions = registerDisplayActions(display.actions, device.services, offerOverlayAsk)
+    // WP5: every display_brightness 5..100 is remembered as the day brightness, also a repeated value (the core's
+    // StateFlow would not emit it again after the user reset the day brightness to "as the system"). In order.
+    val dayWrites = Channel<Int>(Channel.UNLIMITED)
+    scope.launch { for (value in dayWrites) displaySettings.dayBrightness.set(value) }
+    val displayActions = display.actions.map { spec ->
+        if (spec.name != "display_brightness") spec else spec.copy(handler = { call ->
+            spec.handler(call)
+            display.brightness.value?.takeIf { it > 0 }?.let { dayWrites.trySend(it) }
+        })
+    }
+    val actions = registerDisplayActions(displayActions, device.services, offerOverlayAsk)
     Timber.d("Display actions: %s", actions)
 
     // While the screen is locked the wake word is ignored (docs/TILES.md "Screen lock"); the rest of voice is not.
@@ -151,15 +160,13 @@ fun wireSatellite(
 
     // display_brightness 0 replaces the day value in DisplayCore.brightness: remember the last real one.
     // (Not distinct: 50, 0, 50 must write 50 again, the day brightness entity may have changed it in between.)
-    display.brightness.filterNotNull().filter { it > 0 }
-        .onEach { displaySettings.dayBrightness.set(it) }
-        .launchIn(scope)
+    // (WP5: done by the wrapped display_brightness above, so that a repeated value is written again.)
 
     val voiceAssistant = device.voiceAssistant
     val timers = voiceAssistant.allTimers.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     // the settings entities (WP4): timers, and the day brightness applied as the display_brightness action does
-    val brightnessAction = display.actions.firstOrNull { it.name == "display_brightness" }
+    val brightnessAction = displayActions.firstOrNull { it.name == "display_brightness" }
     val setDayBrightness: suspend (Int) -> Unit = { value ->
         // as the firmware's number: a screen the adapter darkened stays dark, the value applies when it lights
         if (display.brightness.value == 0 || brightnessAction == null) displaySettings.dayBrightness.set(value)

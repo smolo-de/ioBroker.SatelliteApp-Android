@@ -59,7 +59,7 @@
     <string name="satellite_state_responding">Antwortet</string>
     <string name="satellite_state_server_error">Serverfehler: %1$s</string>
 
-    <string name="tasker_condition_ava_activity">Ava-Aktivität</string>
+    <string name="tasker_condition_ava_activity">Satelliten-Aktivität</string>
     <string name="tasker_condition_description">Die Bedingung ist erfüllt, wenn einer der eingeschalteten Filter zutrifft</string>
     <string name="tasker_filter_conversing">Im Gespräch</string>
     <string name="tasker_filter_conversing_description">Hört einem Sprachbefehl zu oder antwortet darauf</string>
@@ -93,6 +93,7 @@
     <string name="label_display">Anzeige</string>
     <string name="label_day_brightness">Helligkeit</string>
     <string name="description_day_brightness">Bildschirmhelligkeit am Tag. ioBroker kann sie auch einstellen.</string>
+    <string name="label_reset">Zurücksetzen</string>
     <string name="value_brightness_system">wie das System</string>
     <string name="label_night_mode">Nachtmodus</string>
     <string name="description_night_mode">Im Ruhezustand gilt die Nachthelligkeit und der Aktivierungston ist aus. Eine Berührung, der Assistent oder ein Timer macht den Bildschirm für eine Weile hell.</string>
@@ -105,7 +106,7 @@
     <string name="keep_screen_on_always">Immer</string>
     <string name="label_full_screen">Vollbild</string>
     <string name="description_full_screen">Status- und Navigationsleiste auf dem Satellitenbildschirm ausblenden. Wischen vom Rand zeigt sie.</string>
-    <string name="label_voice">Sprache &amp; Mikrofon</string>
+    <string name="label_voice">Sprachassistent &amp; Mikrofon</string>
     <string name="label_mic_gain">Mikrofonverstärkung</string>
     <string name="description_mic_gain">Verstärkt den Ton, der an den Assistenten geht. Erhöhen, wenn der Assistent dich nicht hört; das Aktivierungswort bleibt unberührt.</string>
     <string name="label_wake_word_sensitivity">Empfindlichkeit des Aktivierungsworts</string>

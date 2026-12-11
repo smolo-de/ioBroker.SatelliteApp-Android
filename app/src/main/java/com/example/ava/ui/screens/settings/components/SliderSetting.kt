@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,6 +23,7 @@ import kotlin.math.roundToInt
  *
  * @param value the stored value; null = not set (the slider stands at [unset] and [valueText] gets null)
  * @param step the step of the value; the value text and the saved value snap to it
+ * @param onReset when given and a [value] is set: a button with [resetLabel] that sets it back to "not set"
  */
 @Composable
 fun SliderSetting(
@@ -33,6 +36,8 @@ fun SliderSetting(
     unset: Float = range.endInclusive,
     valueText: (Float?) -> String,
     onValueChange: (Float) -> Unit,
+    onReset: (() -> Unit)? = null,
+    resetLabel: String = "",
 ) {
     var position by remember(value) { mutableFloatStateOf(value ?: unset) }
     var moved by remember(value) { mutableFloatStateOf(Float.NaN) }
@@ -41,6 +46,11 @@ fun SliderSetting(
             name = name,
             description = description,
             value = valueText(if (moved.isNaN()) value else snap(moved, range, step)),
+            action = {
+                if (onReset != null && value != null) {
+                    TextButton(onClick = onReset, enabled = enabled) { Text(resetLabel) }
+                }
+            },
         )
         Slider(
             value = position,

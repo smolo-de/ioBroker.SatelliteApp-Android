@@ -30,9 +30,12 @@
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaPlayback" />
+        <!-- WP5: one instance, whether opened from the launcher, as the home app (HomeAlias), after a boot or from
+             the start notification; a later open brings the task to the front (onNewIntent, nothing to read) -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.Ava">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

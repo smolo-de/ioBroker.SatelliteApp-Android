@@ -51,6 +51,10 @@ fun rememberSatelliteSettingsActions(
                 scope.launch { viewModel.setDayBrightness(percent, running()?.setDayBrightness) }
             }
 
+            override fun resetDayBrightness() {
+                viewModel.resetDayBrightness()
+            }
+
             override fun nightMode(on: Boolean) {
                 viewModel.setNightMode(on)
             }

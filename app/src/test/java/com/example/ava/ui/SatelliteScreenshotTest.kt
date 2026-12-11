@@ -301,7 +301,8 @@ class SatelliteScreenshotTest {
 
     @Composable
     private fun HomeScene(h: Home) {
-        val t = SatelliteStrings.DE.voice
+        // the default resources of this test are English: the English table, as MainActivity provides it on a device
+        val t = SatelliteStrings.EN.voice
         val timers = if (!h.timers) emptyList() else listOf(
             VoiceTimer.Running("a", "Tee", 5.minutes, kotlin.time.Clock.System.now() + 3.minutes + 12.seconds),
             VoiceTimer.Paused("b", "Pizza", 12.minutes, 7.minutes),

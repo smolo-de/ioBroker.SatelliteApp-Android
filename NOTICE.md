@@ -29,7 +29,7 @@ Protocol foundation (work package 1, see `docs/ARCHITECTURE.md`):
 - `VoiceAssistant`: the wake word configuration answer is available as a function, so it can be sent to
   the client that asked.
 - **Rebrand:** application id `app.iobsat.satellite`, app label "ioBroker Satellite", APK name
-  `ioBrokerSatellite-<version>.apk`. Kotlin packages (`com.example.ava`) are unchanged so that upstream
+  `ioBrokerSatellite-<version>-debug.apk`. Kotlin packages (`com.example.ava`) are unchanged so that upstream
   changes can still be merged.
 - Tests: JVM tests with real localhost sockets; an opt-in interop test (`tools/interop/`) against the
   client code of ioBroker.satellite-display.
@@ -59,6 +59,20 @@ Wake words and device settings (work package 4):
   day / night, microphone gain (a digital gain on the streamed audio), wake word sensitivity and threshold, timer
   ringing, next timer, restart, and `display_language` when the user allows it. Ava's mute and wake sound switches
   carry the firmware's names and object ids (`microphone_mute`, `wake_sound`); night mode skips the wake sound.
+- **Voice screen** (`app/.../ui/voice/`, `app/.../satellite/`): listening / thinking / answer overlays with Yes / No,
+  cancel, timing, the ringing screen, volume and now-playing bars, the talk button on the clock and on Ava's home
+  screen, and the history of the last 5 requests (recordings in app-private storage).
+
+Settings, language and start (work package 5):
+
+- **Settings screen** (`app/.../ui/screens/settings/`): Ava's screen gets the groups language, display, voice and
+  microphone, and start; Ava's texts that were written into the code moved to string resources.
+- **Languages**: German resources (`app/src/main/res/values-de/`) and a language override of the activity and service
+  (`app/.../language/`).
+- **Start** (`app/.../autostart/`): a boot receiver that opens the app or posts a notification, and an optional home
+  screen alias; window options keep the screen on and hide the system bars.
+- **Device name**: a fresh install takes the device's own name instead of "Android Voice Assistant".
+- Documentation: `README.md`, `README.de.md`, `docs/BUILD.md`, `docs/TESTING.md`.
 
 ## Third-party material
 
@@ -86,5 +100,40 @@ Wake words and device settings (work package 4):
   > CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
   > IN THE SOFTWARE.
 
-Ava's own third-party notices (wake word models, sounds; see `app/src/main/assets/**/LICENSE*`) apply
-unchanged.
+Third-party material that comes from Ava, unchanged:
+
+- **Wake word and stop word models** in `app/src/main/assets/wakeWords/` and `app/src/main/assets/stopWords/`
+  (microWakeWord `.tflite` with `.json` manifests). The authors are named in each `.json`:
+  - `okay_nabu`, `hey_jarvis`, `alexa`, `hey_mycroft` (Kevin Ahrendt) and `choo_choo_homie`, `hey_home_assistant`,
+    `hey_peppa_pig`, `okay_computer` (Michael Hansen): published in
+    [esphome/micro-wake-word-models](https://github.com/esphome/micro-wake-word-models) (`models/v2` and
+    `models/v2/experiments`), Apache License 2.0.
+  - `stop` (stop word, Kevin Ahrendt): from the microWakeWord project of the same author; Ava's repository does not
+    record its source or licence.
+  - `hey_luna` (author `adamlonsdale`, https://github.com/adamlonsdale): Ava's repository does not record its source
+    or licence.
+- **Sounds** `wake_word_triggered.flac`, `timer_finished.flac`, `error.flac` in `app/src/main/assets/sounds/`:
+  [Home Assistant Voice Preview Edition Sounds](https://github.com/esphome/home-assistant-voice-pe/tree/dev/sounds)
+  © 2024 Clayton Charles Tapp, Creative Commons Attribution 4.0 International (see
+  `app/src/main/assets/sounds/LICENSE.md`).
+- **TensorFlow Lite micro frontend** (`microfeatures/src/main/cpp/tensorflow/lite/experimental/microfrontend/`),
+  Copyright The TensorFlow Authors, Apache License 2.0 (header of each file).
+- **KISS FFT** (`microfeatures/src/main/cpp/kissfft/`), Copyright (c) 2003-2010 Mark Borgerding, BSD 3-Clause
+  licence (header of each file).
+
+Libraries the APK is built with (Gradle dependencies, `gradle/libs.versions.toml`; the licence texts come with the
+libraries):
+
+| Library | Licence |
+|---|---|
+| AndroidX (core, lifecycle, activity, Compose, Material 3, navigation, DataStore, AppCompat, DocumentFile, Media3/ExoPlayer, Hilt integration) | Apache License 2.0 |
+| Dagger Hilt (`com.google.dagger`) | Apache License 2.0 |
+| Kotlin standard library, kotlinx.coroutines, kotlinx.serialization | Apache License 2.0 |
+| LiteRT (`com.google.ai.edge.litert`) | Apache License 2.0 |
+| Protocol Buffers lite runtime (`com.google.protobuf`) | BSD 3-Clause |
+| Timber (`com.jakewharton.timber`) | Apache License 2.0 |
+| Tasker Plugin Library (`com.joaomgcd:taskerpluginlibrary`, https://github.com/joaomgcd/TaskerPluginSample) | "Tasker Plugin Sample License" in its POM, which links to the repository's `LICENSE`; GitHub shows that file as GNU GPL 3.0 |
+
+Used only for tests, not part of the APK: JUnit 4 (Eclipse Public License 1.0), Robolectric (MIT), Roborazzi
+(Apache License 2.0), AndroidX Test and Espresso (Apache License 2.0). The Gradle wrapper (`gradle/wrapper/`) is
+Apache License 2.0.

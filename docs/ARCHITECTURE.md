@@ -31,7 +31,8 @@ Cloned for this work (read-only reference, never copy code whose licence does no
 | Adapter, display side | `sadam6752-tech/ioBroker.satellite-display` @ `7d9490b` (0.5.0) | `<REF>/satellite-display` |
 | ESP firmware (the device we emulate) | `sadam6752-tech/esphome-waveshare-esp32-s3-audio-va` @ `3a787d4` (2.6.5), MIT | `<REF>/esphome-va` |
 
-`<REF>` = any folder that holds the three clones side by side (it is the `SAT_REF_DIR` of the interop test).
+`<REF>` = any folder that holds the three clones side by side (it is the `SAT_REF_DIR` of the interop test,
+`docs/BUILD.md`).
 
 The files that define the contract:
 
@@ -314,7 +315,8 @@ System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4       
 - **Tiles:** pages 1–4, a page without tiles is skipped. The grid is topological (2 columns × 4 rows, 6 dp gap):
   it stretches to the screen in any orientation; tile composables size their content from their own bounds, they
   never assume 320 × 240. After a minute without a touch the UI returns to the clock (and tells `DisplayCore`).
-- **System:** app version, IP, port, connected clients (assistant / satellite-display), Wi-Fi, uptime, restart.
+- **System:** app version, device, IP and port, uptime, connected clients (assistant / satellite-display), language,
+  app settings, restart. No Wi-Fi name: reading it needs the location permission, which the app does not ask for.
 - **Overlays** (top layer, cover any page, return to it): listening, thinking, answer with Ja/Nein, ringing
   ("Stopp", a touch anywhere stops), volume bar, now-playing bar, lock keypad, adapter overlay (text / ask).
 - **Lock:** while locked only the clock is reachable and the wake word is ignored; alarms, timers, announcements
@@ -367,6 +369,37 @@ System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4       
   satellite service.
 - **Device name:** on a fresh install the friendly name defaults to the device's own name
   (`Settings.Global` `device_name`, else the model), not "Android Voice Assistant".
+
+**As built (WP5).**
+
+- "Start with the device" is Ava's existing `VoiceSatelliteSettings.autoStart` (it already meant "start when the
+  app opens"); there is no second flag. The boot receiver (`autostart/Autostart.kt`, `BOOT_COMPLETED` and
+  `MY_PACKAGE_REPLACED`) never starts the service:
+
+  | autoStart | home app | API | "display over other apps" | action |
+  |---|---|---|---|---|
+  | off | any | any | any | nothing |
+  | on | yes | any | any | nothing (Android starts the home app itself) |
+  | on | no | < 29 | any | open `MainActivity` |
+  | on | no | ≥ 29 | granted | open `MainActivity` |
+  | on | no | ≥ 29 | missing | notification that opens the app |
+
+- `MainActivity` is `singleTask`: launcher icon, home alias, boot receiver and notification all reach one instance.
+- The permission request and the autostart run when the activity is first **resumed**, not when it is created
+  (after a boot it may be created behind the lock screen, where Android refuses a microphone foreground service).
+  A refused start is caught (`services/SafeStart.kt`), leaves the satellite stopped and does not block a later
+  attempt (`AutoStartGate`).
+- Language override (`language/AppLanguage.kt`): a SharedPreferences mirror of `DisplaySettings.language` feeds
+  `attachBaseContext` of `MainActivity`, the Tasker config activity and `VoiceSatelliteService`. The locale is
+  forced exactly when the resolved language differs from the system's first language, so "System" on a French
+  system with German second still gives English in both string systems. `MainActivity` recreates itself when the
+  resolved language changes, whoever changed the setting.
+- Day brightness can be reset to "as the system" (null). The screen takes only "dark" (0) from
+  `DisplayCore.brightness`; every other level is the stored day brightness, which the `display_brightness`
+  action writes on every call.
+- Downloaded wake words are capped at 16; the oldest one that is not active is removed first.
+- The node name is still derived by `nodeName()` without transliteration ("Küche Tablet" →
+  `k-che-tablet-xxxxxx`); changing that would rename existing installs.
 
 ## 8. Wake words (WP4)
 
