@@ -24,14 +24,12 @@ import com.example.ava.nsd.NsdRegistration
 import com.example.ava.nsd.registerVoiceSatelliteNsd
 import com.example.ava.settings.VoiceSatelliteSettings
 import com.example.ava.settings.VoiceSatelliteSettingsStore
-import com.example.ava.tasker.observeTaskerState
 import com.example.ava.utils.setTrustAllSSLCertificates
 import com.example.ava.utils.translate
 import com.example.ava.wakelocks.WifiWakeLock
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -111,7 +109,6 @@ class VoiceSatelliteService() : LifecycleService() {
         createVoiceSatelliteServiceNotificationChannel(this)
         updateNotificationOnStateChanges()
         startNetworkSettingsObserver()
-        startTaskerStateObserver()
     }
 
     class VoiceSatelliteBinder(val service: VoiceSatelliteService) : Binder()
@@ -159,10 +156,6 @@ class VoiceSatelliteService() : LifecycleService() {
     fun startNetworkSettingsObserver() = satelliteSettingsStore.trustAllSSLCerts.onEach {
         setTrustAllSSLCertificates(it)
     }.launchIn(lifecycleScope)
-
-    private fun startTaskerStateObserver() = lifecycleScope.launch {
-        _voiceSatellite.collectLatest { it?.observeTaskerState(this@VoiceSatelliteService) }
-    }
 
     private fun updateNotificationOnStateChanges() = _voiceSatellite
         .flatMapLatest {

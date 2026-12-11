@@ -390,7 +390,7 @@ System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4       
   A refused start is caught (`services/SafeStart.kt`), leaves the satellite stopped and does not block a later
   attempt (`AutoStartGate`).
 - Language override (`language/AppLanguage.kt`): a SharedPreferences mirror of `DisplaySettings.language` feeds
-  `attachBaseContext` of `MainActivity`, the Tasker config activity and `VoiceSatelliteService`. The locale is
+  `attachBaseContext` of `MainActivity` and `VoiceSatelliteService`. The locale is
   forced exactly when the resolved language differs from the system's first language, so "System" on a French
   system with German second still gives English in both string systems. `MainActivity` recreates itself when the
   resolved language changes, whoever changed the setting.
@@ -398,6 +398,8 @@ System  ◀─ swipe ─  Clock  ─ swipe ▶  Tiles 1 ▶ 2 ▶ 3 ▶ 4       
   `DisplayCore.brightness`; every other level is the stored day brightness, which the `display_brightness`
   action writes on every call.
 - Downloaded wake words are capped at 16; the oldest one that is not active is removed first.
+- Ava's Tasker integration is removed: its library (`com.joaomgcd:taskerpluginlibrary`) is GPL-3.0, the app is
+  published under Apache-2.0 (owner decision 2026-12-11).
 - The node name is still derived by `nodeName()` without transliteration ("Küche Tablet" →
   `k-che-tablet-xxxxxx`); changing that would rename existing installs.
 

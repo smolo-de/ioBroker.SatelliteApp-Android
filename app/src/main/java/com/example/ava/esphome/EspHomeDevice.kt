@@ -377,6 +377,9 @@ class EspHomeDevice(
         publishSessions()
     }
 
+    // Synchronized: two sessions changing their level at once could otherwise each compute the highest level and the
+    // older result be set last (seen as a flaky test: the logger stayed at ERROR with a DEBUG session).
+    @Synchronized
     private fun updateLoggerLevel() {
         val logger = logger ?: return
         val highest = clientSessions.values.maxByOrNull { it.logLevel.rank() }?.logLevel

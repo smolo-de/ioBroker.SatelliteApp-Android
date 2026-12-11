@@ -15,7 +15,7 @@ sealed interface VoiceActivity {
 
     /**
      * A request starts: by the wake word ([wakeWord] = its phrase), by [VoiceAssistant.wakeAssistant] (the talk
-     * button, Tasker: [wakeWord] = ""), or as a follow-up after a reply that asked for one ([followUp]).
+     * button: [wakeWord] = ""), or as a follow-up after a reply that asked for one ([followUp]).
      */
     data class Woken(val wakeWord: String, val followUp: Boolean) : VoiceActivity
 

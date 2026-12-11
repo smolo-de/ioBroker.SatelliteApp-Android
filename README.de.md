@@ -160,8 +160,6 @@ Zahnrad oben rechts im Startbildschirm.
 | | Port | 6053 | Der Port, auf dem die Adapter sich verbinden. Gilt nach einem Neustart des Satelliten. |
 | | Allen SSL-Zertifikaten vertrauen | aus | Erlaubt HTTPS-Verbindungen zu Servern mit nicht vertrauenswürdigen, selbst signierten Zertifikaten. |
 
-Avas [Tasker-Anbindung](docs/TASKER.md) ist weiterhin enthalten.
-
 ### Steuerelemente in ioBroker
 
 ioBroker.assistant zeigt diese Steuerelemente des Geräts unter `assistant.0.satellites.<id>.controls`:
@@ -222,7 +220,7 @@ ioBroker.assistant zeigt diese Steuerelemente des Geräts unter `assistant.0.sat
 - `timer_ringing` einschalten bewirkt nichts; nur Ausschalten (Stopp) wirkt.
 - `display_language` gibt es nur mit der Einstellung „Anzeigesprache vom Assistenten übernehmen“ und nach einem
   Neustart des Satelliten (die Einstellung startet ihn neu).
-- Die Tasker-Texte folgen der Systemsprache, nicht der Sprache der App.
+- Avas Tasker-Anbindung wurde entfernt: ihre Bibliothek steht unter GPL-3.0, diese App unter Apache-2.0.
 - Der Knotenname verliert Buchstaben außerhalb von ASCII: aus „Küche Tablet“ wird `k-che-tablet-xxxxxx`. Der
   Anzeigename behält sie.
 - Das Verhalten mit Home Assistant nach den Änderungen des Forks ist ungetestet.

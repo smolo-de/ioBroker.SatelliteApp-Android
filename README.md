@@ -151,8 +151,6 @@ right of the start screen.
 | | Port | 6053 | The port the adapters connect to. Takes effect after a restart of the satellite. |
 | | Trust all SSL certificates | off | Allows HTTPS connections to servers with untrusted self-signed certificates. |
 
-The [Tasker integration](docs/TASKER.md) of Ava is still included.
-
 ### Controls in ioBroker
 
 ioBroker.assistant shows these controls of the device under `assistant.0.satellites.<id>.controls`:
@@ -212,7 +210,7 @@ ioBroker.assistant shows these controls of the device under `assistant.0.satelli
 - Writing `timer_ringing` on does nothing; only off (stop) works.
 - `display_language` appears only with the setting "Take the display language from the assistant" and after a
   restart of the satellite (the setting restarts it).
-- The Tasker labels follow the system language, not the app language.
+- Ava's Tasker integration was removed: its library is GPL-3.0, this app is Apache-2.0.
 - The node name drops non-ASCII letters: "Küche Tablet" becomes `k-che-tablet-xxxxxx`. The friendly name keeps them.
 - Behaviour with Home Assistant after the fork's changes is untested.
 - No release signing: only debug builds.

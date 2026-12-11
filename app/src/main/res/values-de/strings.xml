@@ -59,20 +59,6 @@
     <string name="satellite_state_responding">Antwortet</string>
     <string name="satellite_state_server_error">Serverfehler: %1$s</string>
 
-    <string name="tasker_condition_ava_activity">Satelliten-Aktivität</string>
-    <string name="tasker_condition_description">Die Bedingung ist erfüllt, wenn einer der eingeschalteten Filter zutrifft</string>
-    <string name="tasker_filter_conversing">Im Gespräch</string>
-    <string name="tasker_filter_conversing_description">Hört einem Sprachbefehl zu oder antwortet darauf</string>
-    <string name="tasker_filter_timer_ringing">Timer klingelt</string>
-    <string name="tasker_filter_timer_ringing_description">Ein Sprach-Timer klingelt</string>
-    <string name="tasker_filter_timer_running">Timer läuft</string>
-    <string name="tasker_filter_timer_running_description">Mindestens ein Timer zählt herunter</string>
-    <string name="tasker_filter_timer_paused">Timer pausiert</string>
-    <string name="tasker_filter_timer_paused_description">Mindestens ein pausierter Timer ist übrig</string>
-    <string name="tasker_action_wake_satellite">Satellit aufwecken</string>
-    <string name="tasker_action_stop_ringing">Klingeln stoppen</string>
-    <string name="tasker_action_error_not_running">Der Satellitendienst läuft nicht</string>
-
     <!-- WP5: Ava's texts that were written into the code -->
     <string name="label_service_disconnected">Dienst nicht verbunden</string>
     <string name="label_back">Zurück</string>

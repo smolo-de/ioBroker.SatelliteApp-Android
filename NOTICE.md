@@ -74,6 +74,12 @@ Settings, language and start (work package 5):
 - **Device name**: a fresh install takes the device's own name instead of "Android Voice Assistant".
 - Documentation: `README.md`, `README.de.md`, `docs/BUILD.md`, `docs/TESTING.md`.
 
+Removed:
+
+- **Tasker integration** (Ava's `app/.../tasker/`, its three plugin activities, strings and `docs/TASKER.md`): its
+  library `com.joaomgcd:taskerpluginlibrary` is published under GNU GPL 3.0, and this app is released under the
+  Apache License 2.0.
+
 ## Third-party material
 
 - **Material Design Icons** 7.4.47 (Pictogrammers, https://pictogrammers.com/library/mdi/), Apache License 2.0:
@@ -132,7 +138,6 @@ libraries):
 | LiteRT (`com.google.ai.edge.litert`) | Apache License 2.0 |
 | Protocol Buffers lite runtime (`com.google.protobuf`) | BSD 3-Clause |
 | Timber (`com.jakewharton.timber`) | Apache License 2.0 |
-| Tasker Plugin Library (`com.joaomgcd:taskerpluginlibrary`, https://github.com/joaomgcd/TaskerPluginSample) | "Tasker Plugin Sample License" in its POM, which links to the repository's `LICENSE`; GitHub shows that file as GNU GPL 3.0 |
 
 Used only for tests, not part of the APK: JUnit 4 (Eclipse Public License 1.0), Robolectric (MIT), Roborazzi
 (Apache License 2.0), AndroidX Test and Espresso (Apache License 2.0). The Gradle wrapper (`gradle/wrapper/`) is

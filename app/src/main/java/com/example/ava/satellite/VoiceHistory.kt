@@ -16,7 +16,7 @@ import java.io.RandomAccessFile
 
 /** How a request was started, in [VoiceHistoryEntry.trigger] besides a wake word phrase. */
 object VoiceTrigger {
-    /** The talk button (or Tasker): `VoiceAssistant.wakeAssistant()`. */
+    /** The talk button: `VoiceAssistant.wakeAssistant()`. */
     const val BUTTON = "button"
 
     /** The microphone opened again after a reply that asked for it. */
